@@ -2,7 +2,10 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import AdminLayout from "./layouts/AdminLayout";
 import PublicLayout from "./layouts/PublicLayout";
 import AdminHome from "./pages/admin/AdminHome";
+import Courts from "./pages/admin/Courts";
 import Login from "./pages/admin/Login";
+import Pairs from "./pages/admin/Pairs";
+import Tournament from "./pages/admin/Tournament";
 import Users from "./pages/admin/Users";
 import Placeholder from "./pages/Placeholder";
 import Home from "./pages/public/Home";
@@ -21,9 +24,9 @@ export default function App() {
       <Route path="admin/login" element={<Login />} />
       <Route path="admin" element={<AdminLayout />}>
         <Route index element={<AdminHome />} />
-        <Route path="torneo" element={<Placeholder title="Torneo" text="Configuración del torneo: etapa 2." admin />} />
-        <Route path="parejas" element={<Placeholder title="Parejas" text="Carga de parejas y disponibilidad: etapa 2." admin />} />
-        <Route path="canchas" element={<Placeholder title="Canchas" text="Carga de canchas y franjas horarias: etapa 2." admin />} />
+        <Route path="torneo" element={<Tournament />} />
+        <Route path="parejas" element={<Pairs />} />
+        <Route path="canchas" element={<Courts />} />
         <Route path="zonas" element={<Placeholder title="Zonas" text="Armado de zonas: etapa 3." admin />} />
         <Route path="programacion" element={<Placeholder title="Programación" text="Motor de fixture y grilla: etapas 3 y 4." admin />} />
         <Route path="resultados" element={<Placeholder title="Resultados" text="Carga de resultados: etapa 4." admin />} />

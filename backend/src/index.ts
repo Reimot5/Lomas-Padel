@@ -7,7 +7,10 @@ import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { errorHandler, HttpError } from "./http.js";
 import { authRouter } from "./routes/auth.js";
+import { courtsRouter } from "./routes/courts.js";
+import { pairsRouter } from "./routes/pairs.js";
 import { publicRouter } from "./routes/public.js";
+import { tournamentRouter } from "./routes/tournament.js";
 import { usersRouter } from "./routes/users.js";
 
 const app = express();
@@ -22,6 +25,9 @@ api.get("/health", async (_req, res) => {
 });
 api.use("/auth", authRouter);
 api.use("/public", publicRouter);
+api.use("/tournament", requireAdmin, tournamentRouter);
+api.use("/courts", requireAdmin, courtsRouter);
+api.use("/pairs", requireAdmin, pairsRouter);
 api.use("/users", requireAdmin, usersRouter);
 api.use((_req) => {
   throw new HttpError(404, "Endpoint inexistente");
