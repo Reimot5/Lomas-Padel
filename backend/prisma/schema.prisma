@@ -1,0 +1,162 @@
+// Esquema de datos de Lomas Padel.
+// Fechas: columnas @db.Date (día calendario, sin zona horaria).
+// Horarios: minutos desde la medianoche (ej. 18:30 = 1110), para evitar problemas de zona horaria.
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("admin_user")
+}
+
+enum TournamentStatus {
+  SETUP     // cargando parejas, canchas y horarios
+  ZONES     // fase de zonas en juego
+  BRACKET   // llave en juego
+  FINISHED
+
+  @@map("tournament_status")
+}
+
+model Tournament {
+  id                Int              @id @default(autoincrement())
+  name              String
+  startDate         DateTime?        @map("start_date") @db.Date
+  endDate           DateTime?        @map("end_date") @db.Date
+  slotMinutes       Int              @default(90) @map("slot_minutes")
+  minRestMinutes    Int              @default(90) @map("min_rest_minutes")
+  status            TournamentStatus @default(SETUP)
+  schedulePublished Boolean          @default(false) @map("schedule_published")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  @@map("tournament")
+}
+
+model Zone {
+  id      Int     @id @default(autoincrement())
+  name    String  @unique
+  pairs   Pair[]
+  matches Match[]
+
+  @@map("zone")
+}
+
+model Pair {
+  id           Int                @id @default(autoincrement())
+  player1      String
+  player2      String
+  seed         Int?
+  zoneId       Int?               @map("zone_id")
+  zone         Zone?              @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  availability PairAvailability[]
+  matchesAsP1  Match[]            @relation("MatchPair1")
+  matchesAsP2  Match[]            @relation("MatchPair2")
+  matchesWon   Match[]            @relation("MatchWinner")
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  @@map("pair")
+}
+
+model PairAvailability {
+  id       Int      @id @default(autoincrement())
+  pairId   Int      @map("pair_id")
+  pair     Pair     @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  date     DateTime @db.Date
+  startMin Int      @map("start_min")
+  endMin   Int      @map("end_min")
+
+  @@index([pairId])
+  @@map("pair_availability")
+}
+
+model Court {
+  id           Int                 @id @default(autoincrement())
+  name         String              @unique
+  active       Boolean             @default(true)
+  availability CourtAvailability[]
+  matches      Match[]
+
+  @@map("court")
+}
+
+model CourtAvailability {
+  id       Int      @id @default(autoincrement())
+  courtId  Int      @map("court_id")
+  court    Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  date     DateTime @db.Date
+  startMin Int      @map("start_min")
+  endMin   Int      @map("end_min")
+
+  @@index([courtId])
+  @@map("court_availability")
+}
+
+enum MatchPhase {
+  ZONE
+  PRELIM    // cruces previos cuando hay más de 16 clasificados
+  ROUND_OF_16
+  QUARTER
+  SEMI
+  FINAL
+
+  @@map("match_phase")
+}
+
+enum MatchStatus {
+  PENDING    // sin horario
+  SCHEDULED
+  PLAYED
+  WALKOVER
+
+  @@map("match_status")
+}
+
+model Match {
+  id          Int         @id @default(autoincrement())
+  phase       MatchPhase
+  zoneId      Int?        @map("zone_id")
+  zone        Zone?       @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  bracketPos  Int?        @map("bracket_pos")
+  pair1Id     Int?        @map("pair1_id")
+  pair1       Pair?       @relation("MatchPair1", fields: [pair1Id], references: [id], onDelete: SetNull)
+  pair2Id     Int?        @map("pair2_id")
+  pair2       Pair?       @relation("MatchPair2", fields: [pair2Id], references: [id], onDelete: SetNull)
+  courtId     Int?        @map("court_id")
+  court       Court?      @relation(fields: [courtId], references: [id], onDelete: SetNull)
+  date        DateTime?   @db.Date
+  startMin    Int?        @map("start_min")
+  status      MatchStatus @default(PENDING)
+  winnerId    Int?        @map("winner_id")
+  winner      Pair?       @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  locked      Boolean     @default(false)
+  sets        MatchSet[]
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  @@index([zoneId])
+  @@index([date, startMin])
+  @@map("match")
+}
+
+model MatchSet {
+  id        Int   @id @default(autoincrement())
+  matchId   Int   @map("match_id")
+  match     Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  setNumber Int   @map("set_number")
+  games1    Int   @map("games_pair1")
+  games2    Int   @map("games_pair2")
+
+  @@unique([matchId, setNumber])
+  @@map("match_set")
+}

@@ -1,0 +1,48 @@
+import express from "express";
+import fs from "node:fs";
+import path from "node:path";
+import { requireAdmin } from "./auth.js";
+import { bootstrap } from "./bootstrap.js";
+import { config } from "./config.js";
+import { prisma } from "./db.js";
+import { errorHandler, HttpError } from "./http.js";
+import { authRouter } from "./routes/auth.js";
+import { publicRouter } from "./routes/public.js";
+import { usersRouter } from "./routes/users.js";
+
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "1mb" }));
+
+// ---- API ----
+const api = express.Router();
+api.get("/health", async (_req, res) => {
+  await prisma.$queryRaw`SELECT 1`;
+  res.json({ ok: true });
+});
+api.use("/auth", authRouter);
+api.use("/public", publicRouter);
+api.use("/users", requireAdmin, usersRouter);
+api.use((_req) => {
+  throw new HttpError(404, "Endpoint inexistente");
+});
+app.use("/api", api);
+
+// ---- Front compilado (React) ----
+const publicDir = path.resolve(config.PUBLIC_DIR);
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir, { index: false, maxAge: "1h" }));
+  // cualquier ruta que no sea de la API devuelve la SPA
+  app.get("/{*splat}", (_req, res) => {
+    res.sendFile(path.join(publicDir, "index.html"));
+  });
+} else {
+  console.warn(`No existe ${publicDir}: solo se sirve la API (modo desarrollo).`);
+}
+
+app.use(errorHandler);
+
+await bootstrap();
+app.listen(config.PORT, () => {
+  console.log(`Lomas Padel escuchando en el puerto ${config.PORT}`);
+});

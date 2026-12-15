@@ -1,0 +1,60 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Paleta del dark theme (ver documento de proyecto, sección Diseño de interfaz) */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: #0b0f14;
+  --color-surface: #131a22;
+  --color-surface-2: #18212b;
+  --color-line: #1f2a36;
+  --color-fg: #e6edf3;
+  --color-muted: #8b98a5;
+  --color-accent: #c6f432;
+  --color-accent-ink: #0b0f14;
+  --color-win: #4ade80;
+  --color-loss: #f87171;
+  --color-pending: #fbbf24;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-bg text-fg font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    @apply bg-accent text-accent-ink;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* usar junto con .btn: className="btn btn-primary" */
+  .btn-primary {
+    @apply bg-accent text-accent-ink hover:bg-accent/90;
+  }
+  .btn-ghost {
+    @apply border border-line text-fg hover:bg-surface-2;
+  }
+  .btn-danger {
+    @apply border border-loss/40 text-loss hover:bg-loss/10;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm text-fg placeholder:text-muted/60 outline-none transition-colors focus:border-accent/70;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium tracking-wide text-muted uppercase;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
