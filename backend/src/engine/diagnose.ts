@@ -1,4 +1,4 @@
-import { buildTurns, intersect, pairFree } from "./calendar.js";
+import { buildTurns, covered, intersect, pairFree } from "./calendar.js";
 import { fmtDay, fmtRange } from "./format.js";
 import type { EngineInput, Interval, Placement, Turn } from "./types.js";
 
@@ -111,4 +111,46 @@ export function diagnose(input: EngineInput, placements: Map<number, Placement>,
     });
   }
   return issues;
+}
+
+export interface PlacementWarning {
+  matchId: number;
+  message: string;
+}
+
+/**
+ * Revisa los partidos ya ubicados (por el motor o a mano) y avisa lo que rompe una regla:
+ * cancha no habilitada, pareja no disponible, poco descanso o día fuera de la fase de zonas.
+ */
+export function placementWarnings(input: EngineInput, placements: Map<number, Placement>): PlacementWarning[] {
+  const { slotMinutes, minRest } = input;
+  const out: PlacementWarning[] = [];
+  const label = (id: number) => input.pairs.get(id)?.label ?? `#${id}`;
+  const courts = new Map(input.courts.map((c) => [c.id, c]));
+  const placed = input.matches.filter((m) => placements.has(m.id));
+
+  for (const m of placed) {
+    const p = placements.get(m.id)!;
+    const end = p.start + slotMinutes;
+    const court = courts.get(p.courtId);
+    if (!input.days.includes(p.date)) out.push({ matchId: m.id, message: "Está fuera de los días de zonas." });
+    if (!court) out.push({ matchId: m.id, message: "La cancha está desactivada." });
+    else if (!covered(court.slots.get(p.date), p.start, end)) out.push({ matchId: m.id, message: `${court.name} no está habilitada en ese horario.` });
+    for (const id of [m.p1, m.p2]) {
+      if (!pairFree(input.pairs.get(id), p.date, p.start, end)) out.push({ matchId: m.id, message: `${label(id)} no puede jugar en ese horario.` });
+    }
+    for (const o of placed) {
+      if (o.id <= m.id) continue;
+      const q = placements.get(o.id)!;
+      if (q.date !== p.date) continue;
+      const shared = [m.p1, m.p2].filter((x) => x === o.p1 || x === o.p2);
+      if (!shared.length) continue;
+      const gap = q.start >= end ? q.start - end : p.start - (q.start + slotMinutes);
+      if (gap < minRest) {
+        const msg = `${shared.map(label).join(" y ")} descansa(n) ${Math.max(0, gap)} min entre partidos (mínimo ${minRest}).`;
+        out.push({ matchId: m.id, message: msg }, { matchId: o.id, message: msg });
+      }
+    }
+  }
+  return out;
 }

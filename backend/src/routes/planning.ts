@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { parse, parseId } from "../http.js";
+import { setPublished } from "../services/matches.js";
 import {
   addZone,
   applySuggestion,
@@ -71,4 +72,10 @@ scheduleRouter.post("/suggestions", async (_req, res) => {
 scheduleRouter.post("/suggestions/apply", async (req, res) => {
   const { kind, payload } = parse(z.object({ kind: z.string(), payload: z.record(z.unknown()) }), req.body);
   res.json(await applySuggestion(kind, payload));
+});
+
+scheduleRouter.post("/publish", async (req, res) => {
+  const { published } = parse(z.object({ published: z.boolean() }), req.body);
+  await setPublished(published);
+  res.json(await getSchedule());
 });

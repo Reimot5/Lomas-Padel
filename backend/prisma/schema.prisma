@@ -60,6 +60,8 @@ model Pair {
   player1      String
   player2      String
   seed         Int?
+  // orden fijado a mano por el admin para desempatar por sorteo dentro de la zona (1 = mejor)
+  tiebreak     Int?
   zoneId       Int?               @map("zone_id")
   zone         Zone?              @relation(fields: [zoneId], references: [id], onDelete: SetNull)
   availability PairAvailability[]

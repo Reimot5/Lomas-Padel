@@ -1,7 +1,7 @@
 import { fromDbDate, toDbDate } from "../availability.js";
 import { prisma } from "../db.js";
 import { buildTurns, mergeIntervals, pairFree } from "../engine/calendar.js";
-import { capacity, diagnose, type Issue } from "../engine/diagnose.js";
+import { capacity, diagnose, placementWarnings, type Issue } from "../engine/diagnose.js";
 import { fmtDay, fmtRange, pairLabel } from "../engine/format.js";
 import { solve } from "../engine/scheduler.js";
 import type { EngineCourt, EngineInput, EngineMatch, EnginePair, Interval, SolveResult } from "../engine/types.js";
@@ -81,6 +81,8 @@ export async function loadZoneInput() {
   );
   const engineMatches: EngineMatch[] = matches
     .filter((m) => m.pair1Id && m.pair2Id)
+    // un partido con resultado pero sin cancha/horario cargados no ocupa lugar en la grilla
+    .filter((m) => !((m.status === "PLAYED" || m.status === "WALKOVER") && (m.courtId == null || m.date == null || m.startMin == null)))
     .map((m) => {
       const placed = m.courtId != null && m.date != null && m.startMin != null;
       const fixed = placed && (m.locked || m.status === "PLAYED" || m.status === "WALKOVER");
@@ -128,7 +130,7 @@ export async function currentLayout(): Promise<ZoneLayout[]> {
 export async function applyLayout(layout: ZoneLayout[]) {
   await prisma.$transaction(async (tx) => {
     await tx.zone.deleteMany({ where: { name: { notIn: layout.map((z) => z.name) } } });
-    await tx.pair.updateMany({ data: { zoneId: null } });
+    await tx.pair.updateMany({ data: { zoneId: null, tiebreak: null } });
     for (const z of layout) {
       const zone = await tx.zone.upsert({ where: { name: z.name }, create: { name: z.name }, update: {} });
       if (z.pairIds.length) await tx.pair.updateMany({ where: { id: { in: z.pairIds } }, data: { zoneId: zone.id } });
@@ -304,6 +306,7 @@ async function scheduleView(extra: { solve?: SolveResult; suggestions?: Suggesti
   );
   const unassigned = input.matches.filter((m) => !placements.has(m.id)).map((m) => m.id);
   const issues: Issue[] = diagnose(input, placements, unassigned);
+  const warnings = placementWarnings(input, placements);
 
   return {
     tournament: {
@@ -327,6 +330,7 @@ async function scheduleView(extra: { solve?: SolveResult; suggestions?: Suggesti
       locked: m.locked,
     })),
     issues,
+    warnings,
     ...(extra.solve && {
       stats: { runs: extra.solve.runs, elapsedMs: extra.solve.elapsedMs, score: extra.solve.score },
     }),

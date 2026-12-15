@@ -95,6 +95,51 @@ export interface ScheduleView {
   turns: { courtId: number; date: string; start: number }[];
   matches: ScheduleMatch[];
   issues: Issue[];
+  warnings: { matchId: number; message: string }[];
   stats?: { runs: number; elapsedMs: number; score: number };
   suggestions?: Suggestion[];
+}
+
+export interface SetScore {
+  games1: number;
+  games2: number;
+}
+
+export interface StandingRow {
+  pair: PairRef;
+  position: number;
+  played: number;
+  won: number;
+  lost: number;
+  setsFor: number;
+  setsAgainst: number;
+  gamesFor: number;
+  gamesAgainst: number;
+  setDiff: number;
+  gameDiff: number;
+  tied: boolean;
+  tiebreakBy: "HEAD_TO_HEAD" | "DRAW" | null;
+}
+
+export interface ResultMatch {
+  id: number;
+  pair1: PairRef | null;
+  pair2: PairRef | null;
+  date: string | null;
+  dateLabel: string | null;
+  startMin: number | null;
+  court: string | null;
+  status: ScheduleMatch["status"];
+  winnerId: number | null;
+  sets: SetScore[];
+}
+
+export interface ZoneResults {
+  zoneId: number;
+  zone: string;
+  rows: StandingRow[];
+  matchesPlayed: number;
+  matchesTotal: number;
+  complete: boolean;
+  matches: ResultMatch[];
 }

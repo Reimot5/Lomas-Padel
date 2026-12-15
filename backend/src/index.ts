@@ -8,6 +8,7 @@ import { prisma } from "./db.js";
 import { errorHandler, HttpError } from "./http.js";
 import { authRouter } from "./routes/auth.js";
 import { courtsRouter } from "./routes/courts.js";
+import { matchesRouter, resultsRouter } from "./routes/matches.js";
 import { pairsRouter } from "./routes/pairs.js";
 import { scheduleRouter, zonesRouter } from "./routes/planning.js";
 import { publicRouter } from "./routes/public.js";
@@ -31,6 +32,8 @@ api.use("/courts", requireAdmin, courtsRouter);
 api.use("/pairs", requireAdmin, pairsRouter);
 api.use("/zones", requireAdmin, zonesRouter);
 api.use("/schedule", requireAdmin, scheduleRouter);
+api.use("/matches", requireAdmin, matchesRouter);
+api.use("/results", requireAdmin, resultsRouter);
 api.use("/users", requireAdmin, usersRouter);
 api.use((_req) => {
   throw new HttpError(404, "Endpoint inexistente");
