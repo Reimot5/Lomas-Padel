@@ -7,7 +7,7 @@ import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
 import { errorMessage } from "../../hooks";
 import { fmtMin } from "../../lib/time";
-import type { ResultMatch, StandingRow, ZoneResults } from "../../types";
+import type { BracketView, ResultMatch, StandingRow, ZoneResults } from "../../types";
 
 const isDone = (m: ResultMatch) => m.status === "PLAYED" || m.status === "WALKOVER";
 
@@ -22,6 +22,8 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 export default function Results() {
   const { data, isLoading } = useQuery({ queryKey: ["results"], queryFn: () => api<ZoneResults[]>("/results") });
+  const { data: bracket } = useQuery({ queryKey: ["bracket"], queryFn: () => api<BracketView>("/bracket") });
+  const frozen = !!bracket?.filled;
   const [editing, setEditing] = useState<ResultMatch | null>(null);
   const [drawZone, setDrawZone] = useState<ZoneResults | null>(null);
   const [onlyPending, setOnlyPending] = useState(false);
@@ -53,9 +55,15 @@ export default function Results() {
           </label>
         }
       />
+      {frozen && (
+        <p className="mb-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm text-muted">
+          Los cruces de la <Link to="/admin/llave" className="text-accent">llave</Link> ya están armados, así que los resultados de zona quedan fijos. Para
+          corregir uno, deshacé los cruces primero.
+        </p>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         {data.map((z) => (
-          <ZoneCard key={z.zoneId} zone={z} onlyPending={onlyPending} onEdit={setEditing} onDraw={() => setDrawZone(z)} />
+          <ZoneCard key={z.zoneId} zone={z} onlyPending={onlyPending} frozen={frozen} onEdit={setEditing} onDraw={() => setDrawZone(z)} />
         ))}
       </div>
       {editing && <ResultEditor match={editing} onClose={() => setEditing(null)} />}
@@ -67,11 +75,13 @@ export default function Results() {
 function ZoneCard({
   zone,
   onlyPending,
+  frozen,
   onEdit,
   onDraw,
 }: {
   zone: ZoneResults;
   onlyPending: boolean;
+  frozen: boolean;
   onEdit: (m: ResultMatch) => void;
   onDraw: () => void;
 }) {
@@ -100,7 +110,7 @@ function ZoneCard({
       {drawn && (
         <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-xs text-muted">
           <span className="flex-1">Empate definido por sorteo.</span>
-          <button className="text-accent hover:underline" onClick={onDraw}>
+          <button className={`text-accent hover:underline ${frozen ? "hidden" : ""}`} onClick={onDraw}>
             Cambiar sorteo
           </button>
         </div>
@@ -125,7 +135,10 @@ function ZoneCard({
                 {m.sets.map((s) => `${s.games1}-${s.games2}`).join(" ")}
               </span>
             )}
-            <button className={`btn shrink-0 px-3 py-1.5 text-xs ${isDone(m) ? "btn-ghost" : "btn-primary"}`} onClick={() => onEdit(m)}>
+            <button
+              className={`btn shrink-0 px-3 py-1.5 text-xs ${isDone(m) ? "btn-ghost" : "btn-primary"} ${frozen ? "hidden" : ""}`}
+              onClick={() => onEdit(m)}
+            >
               {isDone(m) ? "Editar" : "Cargar"}
             </button>
           </li>
@@ -192,7 +205,7 @@ function StandingsTable({ rows }: { rows: StandingRow[] }) {
   );
 }
 
-function ResultEditor({ match, onClose }: { match: ResultMatch; onClose: () => void }) {
+export function ResultEditor({ match, onClose }: { match: ResultMatch; onClose: () => void }) {
   const qc = useQueryClient();
   const initial = match.status === "PLAYED" ? match.sets.map((s) => [String(s.games1), String(s.games2)]) : [];
   const [sets, setSets] = useState<string[][]>([0, 1, 2].map((i) => initial[i] ?? ["", ""]));
@@ -201,6 +214,7 @@ function ResultEditor({ match, onClose }: { match: ResultMatch; onClose: () => v
   const onDone = (r: ZoneResults[]) => {
     qc.setQueryData(["results"], r);
     qc.invalidateQueries({ queryKey: ["schedule"] });
+    qc.invalidateQueries({ queryKey: ["bracket"] });
     onClose();
   };
   const save = useMutation({

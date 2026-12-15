@@ -4,6 +4,7 @@ import PublicLayout from "./layouts/PublicLayout";
 import AdminHome from "./pages/admin/AdminHome";
 import Courts from "./pages/admin/Courts";
 import Login from "./pages/admin/Login";
+import Bracket from "./pages/admin/Bracket";
 import Pairs from "./pages/admin/Pairs";
 import Results from "./pages/admin/Results";
 import Schedule from "./pages/admin/Schedule";
@@ -33,7 +34,7 @@ export default function App() {
         <Route path="zonas" element={<Zones />} />
         <Route path="programacion" element={<Schedule />} />
         <Route path="resultados" element={<Results />} />
-        <Route path="llave" element={<Placeholder title="Llave" text="Llave de eliminación: etapa 5." admin />} />
+        <Route path="llave" element={<Bracket />} />
         <Route path="usuarios" element={<Users />} />
       </Route>
 

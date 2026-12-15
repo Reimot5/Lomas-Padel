@@ -41,6 +41,7 @@ model Tournament {
   minRestMinutes    Int              @default(90) @map("min_rest_minutes")
   status            TournamentStatus @default(SETUP)
   schedulePublished Boolean          @default(false) @map("schedule_published")
+  bracketPublished  Boolean          @default(false) @map("bracket_published")
   updatedAt         DateTime         @updatedAt @map("updated_at")
 
   @@map("tournament")

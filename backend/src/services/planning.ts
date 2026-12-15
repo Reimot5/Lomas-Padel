@@ -19,6 +19,7 @@ import {
   type ZoneMode,
 } from "../engine/zones.js";
 import { HttpError } from "../http.js";
+import { bracketZoneCount } from "./bracket.js";
 
 // ---------------------------------------------------------------------------
 // Carga de datos
@@ -26,7 +27,7 @@ import { HttpError } from "../http.js";
 
 type SlotRow = { date: Date; startMin: number; endMin: number };
 
-function slotsByDay(rows: SlotRow[]): Map<string, Interval[]> {
+export function slotsByDay(rows: SlotRow[]): Map<string, Interval[]> {
   const map = new Map<string, Interval[]>();
   for (const r of rows) {
     const d = fromDbDate(r.date);
@@ -36,7 +37,15 @@ function slotsByDay(rows: SlotRow[]): Map<string, Interval[]> {
   return map;
 }
 
-function daysBetween(start: Date, end: Date): string[] {
+function subtract(list: Interval[], start: number, end: number): Interval[] {
+  return list.flatMap((i) =>
+    end <= i.start || start >= i.end
+      ? [i]
+      : [...(i.start < start ? [{ start: i.start, end: start }] : []), ...(end < i.end ? [{ start: end, end: i.end }] : [])],
+  );
+}
+
+export function daysBetween(start: Date, end: Date): string[] {
   const out: string[] = [];
   for (let t = start.getTime(); t <= end.getTime(); t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
   return out;
@@ -72,7 +81,19 @@ export async function loadZoneInput() {
     prisma.match.findMany({ where: { phase: "ZONE" }, include: matchInclude, orderBy: { id: "asc" } }),
   ]);
 
-  const engineCourts: EngineCourt[] = courts.map((c) => ({ id: c.id, name: c.name, slots: slotsByDay(c.availability) }));
+  // los partidos de llave ya ubicados en un día de zonas ocupan ese turno de cancha
+  const others = await prisma.match.findMany({
+    where: { phase: { not: "ZONE" }, courtId: { not: null }, startMin: { not: null }, date: { in: days.map(toDbDate) } },
+    select: { courtId: true, date: true, startMin: true },
+  });
+  const engineCourts: EngineCourt[] = courts.map((c) => {
+    const slots = slotsByDay(c.availability);
+    for (const o of others.filter((o) => o.courtId === c.id)) {
+      const d = fromDbDate(o.date!);
+      slots.set(d, subtract(slots.get(d) ?? [], o.startMin!, o.startMin! + tournament.slotMinutes));
+    }
+    return { id: c.id, name: c.name, slots };
+  });
   const enginePairs = new Map<number, EnginePair>(
     pairs.map((p) => [
       p.id,
@@ -152,6 +173,13 @@ export async function applyLayout(layout: ZoneLayout[]) {
     }
     // un cambio de zonas deja el fixture publicado desactualizado
     await tx.tournament.updateMany({ data: { schedulePublished: false } });
+    // si cambió la cantidad de zonas, la llave armada (todavía sin cruces) ya no corresponde
+    const zoneCount = await tx.zone.count();
+    const first = await tx.match.findFirst({ where: { phase: { not: "ZONE" } }, orderBy: { id: "asc" }, select: { id: true } });
+    if (first && (await bracketZoneCount(tx)) !== zoneCount) {
+      await tx.match.deleteMany({ where: { phase: { not: "ZONE" } } });
+      await tx.tournament.updateMany({ data: { bracketPublished: false } });
+    }
 
     // nombres correlativos (A, B, C...) sin huecos; se renombra por id para conservar los partidos
     const all = (await tx.zone.findMany()).sort((a, b) => compareZoneNames(a.name, b.name));

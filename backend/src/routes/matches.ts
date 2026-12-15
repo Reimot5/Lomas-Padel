@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { parse, parseId } from "../http.js";
 import { clearResult, moveMatch, resultsView, setLocked, setResult } from "../services/matches.js";
+import { bracketView, clearBracket, fillBracket, generateBracket, scheduleBracketMatches, setBracketPublished, unfillBracket } from "../services/bracket.js";
 import { getSchedule } from "../services/planning.js";
 import { setTiebreak } from "../services/results.js";
 
@@ -57,4 +58,36 @@ resultsRouter.put("/zones/:id/tiebreak", async (req, res) => {
   const { pairIds } = parse(z.object({ pairIds: z.array(z.number().int().positive()) }), req.body);
   await setTiebreak(parseId(req.params.id), pairIds);
   res.json(await resultsView());
+});
+
+/** Llave: estructura, horarios, cruces y publicación. */
+export const bracketRouter = Router();
+
+bracketRouter.get("/", async (_req, res) => {
+  res.json(await bracketView());
+});
+bracketRouter.post("/generate", async (_req, res) => {
+  await generateBracket();
+  res.json(await bracketView());
+});
+bracketRouter.post("/schedule", async (_req, res) => {
+  await scheduleBracketMatches();
+  res.json(await bracketView());
+});
+bracketRouter.delete("/", async (_req, res) => {
+  await clearBracket();
+  res.json(await bracketView());
+});
+bracketRouter.post("/fill", async (_req, res) => {
+  await fillBracket();
+  res.json(await bracketView());
+});
+bracketRouter.post("/unfill", async (_req, res) => {
+  await unfillBracket();
+  res.json(await bracketView());
+});
+bracketRouter.post("/publish", async (req, res) => {
+  const { published } = parse(z.object({ published: z.boolean() }), req.body);
+  await setBracketPublished(published);
+  res.json(await bracketView());
 });

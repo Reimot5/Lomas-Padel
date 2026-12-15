@@ -3,6 +3,7 @@ import { prisma } from "../db.js";
 import { fmtDay, fmtMin, pairLabel } from "../engine/format.js";
 import { HttpError } from "../http.js";
 import { loadTournament } from "./planning.js";
+import { advanceOps, bracketFilled } from "./bracket.js";
 import { standingsByZone, validateSets, type SetScore } from "./results.js";
 
 const label = (p: { player1: string; player2: string } | null) => (p ? pairLabel(p.player1, p.player2) : "?");
@@ -105,7 +106,7 @@ export async function moveMatch(id: number, target: MoveTarget | null) {
 
 /** Un cambio en el fixture de zonas lo deja como borrador hasta que se vuelva a publicar. */
 async function unpublishIfZone(phase: string) {
-  if (phase === "ZONE") await prisma.tournament.updateMany({ data: { schedulePublished: false } });
+  await prisma.tournament.updateMany({ data: phase === "ZONE" ? { schedulePublished: false } : { bracketPublished: false } });
 }
 
 export async function setLocked(id: number, locked: boolean) {
@@ -135,6 +136,7 @@ export type ResultInput = { sets: SetScore[] } | { walkoverWinnerId: number };
 export async function setResult(id: number, input: ResultInput) {
   const match = await getMatch(id);
   if (!match.pair1Id || !match.pair2Id) throw new HttpError(400, "El partido todavía no tiene las dos parejas definidas");
+  await assertZoneResultsEditable(match.phase);
 
   let sets: SetScore[];
   let winnerId: number;
@@ -151,7 +153,9 @@ export async function setResult(id: number, input: ResultInput) {
     status = "PLAYED";
   }
 
+  const advance = await advanceOps(match, winnerId);
   await prisma.$transaction([
+    ...advance,
     prisma.matchSet.deleteMany({ where: { matchId: id } }),
     prisma.matchSet.createMany({ data: sets.map((s, i) => ({ matchId: id, setNumber: i + 1, games1: s.games1, games2: s.games2 })) }),
     prisma.match.update({ where: { id }, data: { status, winnerId } }),
@@ -162,12 +166,22 @@ export async function setResult(id: number, input: ResultInput) {
   ]);
 }
 
+/** Con los cruces armados, la tabla de zonas queda fija. */
+async function assertZoneResultsEditable(phase: string) {
+  if (phase === "ZONE" && (await bracketFilled())) {
+    throw new HttpError(409, "Los cruces de la llave ya están armados: para corregir un resultado de zona, deshacé los cruces en Llave");
+  }
+}
+
 const resetDraw = (zoneId: number | null) => (zoneId ? [prisma.pair.updateMany({ where: { zoneId }, data: { tiebreak: null } })] : []);
 
 export async function clearResult(id: number) {
   const match = await getMatch(id);
   if (!(DONE as readonly string[]).includes(match.status)) return;
+  await assertZoneResultsEditable(match.phase);
+  const advance = await advanceOps(match, null);
   await prisma.$transaction([
+    ...advance,
     prisma.matchSet.deleteMany({ where: { matchId: id } }),
     ...resetDraw(match.zoneId),
     prisma.match.update({

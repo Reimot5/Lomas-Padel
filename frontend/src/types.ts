@@ -143,3 +143,43 @@ export interface ZoneResults {
   complete: boolean;
   matches: ResultMatch[];
 }
+
+export interface BracketSide {
+  label: string;
+  pair: PairRef | null;
+}
+
+export interface BracketMatch {
+  id: number | null;
+  pos: number;
+  name: string;
+  bye: boolean;
+  side1: BracketSide;
+  side2: BracketSide;
+  courtId?: number | null;
+  court?: string | null;
+  date?: string | null;
+  dateLabel?: string | null;
+  startMin?: number | null;
+  time?: string | null;
+  status?: ScheduleMatch["status"];
+  winnerId?: number | null;
+  locked?: boolean;
+  sets?: SetScore[];
+}
+
+export interface BracketView {
+  zones: number;
+  size: number;
+  days: string[];
+  allDays: string[];
+  slotMinutes: number;
+  published: boolean;
+  stale: boolean;
+  filled: boolean;
+  zonesState: { played: number; total: number; complete: boolean; tiedZones: string[] };
+  canFill: boolean;
+  courts: { id: number; name: string; slots: { date: string; startMin: number; endMin: number }[] }[];
+  rounds: { phase: string; label: string; matches: BracketMatch[] }[];
+  warnings: { matchId: number; message: string }[];
+}
