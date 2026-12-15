@@ -19,6 +19,7 @@ function serialize(t: Awaited<ReturnType<typeof getTournament>>) {
     name: t.name,
     startDate: t.startDate ? fromDbDate(t.startDate) : null,
     endDate: t.endDate ? fromDbDate(t.endDate) : null,
+    zoneEndDate: t.zoneEndDate ? fromDbDate(t.zoneEndDate) : null,
     slotMinutes: t.slotMinutes,
     minRestMinutes: t.minRestMinutes,
     status: t.status,
@@ -37,10 +38,15 @@ const updateSchema = z
     name: z.string().trim().min(1, "Falta el nombre").max(100),
     startDate: dateString,
     endDate: dateString,
+    zoneEndDate: dateString.nullable().default(null),
     slotMinutes: z.number().int().min(30, "Mínimo 30 minutos").max(240, "Máximo 240 minutos"),
     minRestMinutes: z.number().int().min(0).max(600),
   })
   .refine((d) => d.startDate <= d.endDate, { message: "La fecha de fin no puede ser anterior a la de inicio", path: ["endDate"] })
+  .refine((d) => d.zoneEndDate == null || (d.zoneEndDate >= d.startDate && d.zoneEndDate <= d.endDate), {
+    message: "El último día de zonas tiene que estar dentro de las fechas del torneo",
+    path: ["zoneEndDate"],
+  })
   .refine((d) => (toDbDate(d.endDate).getTime() - toDbDate(d.startDate).getTime()) / 86_400_000 < 14, {
     message: "El torneo puede durar como máximo 14 días",
     path: ["endDate"],
@@ -57,7 +63,7 @@ tournamentRouter.put("/", async (req, res) => {
   const [, removedPairs, removedCourts] = await prisma.$transaction([
     prisma.tournament.update({
       where: { id: current.id },
-      data: { ...data, startDate, endDate },
+      data: { ...data, startDate, endDate, zoneEndDate: data.zoneEndDate ? toDbDate(data.zoneEndDate) : null },
     }),
     prisma.pairAvailability.deleteMany({ where: outside }),
     prisma.courtAvailability.deleteMany({ where: outside }),

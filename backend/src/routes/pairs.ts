@@ -4,6 +4,7 @@ import { z } from "zod";
 import { normalizeSlots, serializeSlot, slotsSchema, toDbDate, type Slot } from "../availability.js";
 import { prisma } from "../db.js";
 import { HttpError, parse, parseId } from "../http.js";
+import { movePair } from "../services/planning.js";
 import { getTournament } from "./tournament.js";
 
 /** ABM de parejas y su disponibilidad horaria. Se monta detrás de requireAdmin. */
@@ -133,10 +134,17 @@ pairsRouter.put("/:id/availability", async (req, res) => {
 
 pairsRouter.delete("/:id", async (req, res) => {
   const id = parseId(req.params.id);
-  const matches = await prisma.match.count({ where: { OR: [{ pair1Id: id }, { pair2Id: id }] } });
-  if (matches > 0) {
-    throw new HttpError(409, `La pareja ya tiene ${matches} partido(s) en el fixture. Borralos antes de eliminarla.`);
-  }
+  const pair = await prisma.pair.findUnique({ where: { id } });
+  if (!pair) throw new HttpError(404, "La pareja no existe");
+  const played = await prisma.match.count({
+    where: { OR: [{ pair1Id: id }, { pair2Id: id }], status: { in: ["PLAYED", "WALKOVER"] } },
+  });
+  if (played > 0) throw new HttpError(409, `La pareja ya tiene ${played} partido(s) con resultado: no se puede borrar.`);
+  const others = await prisma.match.count({ where: { OR: [{ pair1Id: id }, { pair2Id: id }], phase: { not: "ZONE" } } });
+  if (others > 0) throw new HttpError(409, "La pareja está en la llave: no se puede borrar.");
+
+  // si está en una zona, se la saca (sus partidos de zona se borran y la zona se reacomoda si queda chica)
+  const notice = pair.zoneId != null ? await movePair(id, null) : null;
   await prisma.pair.delete({ where: { id } });
-  res.status(204).end();
+  res.json({ notice });
 });

@@ -35,6 +35,8 @@ model Tournament {
   name              String
   startDate         DateTime?        @map("start_date") @db.Date
   endDate           DateTime?        @map("end_date") @db.Date
+  // último día de la fase de zonas; si es null se usan los dos primeros días
+  zoneEndDate       DateTime?        @map("zone_end_date") @db.Date
   slotMinutes       Int              @default(90) @map("slot_minutes")
   minRestMinutes    Int              @default(90) @map("min_rest_minutes")
   status            TournamentStatus @default(SETUP)

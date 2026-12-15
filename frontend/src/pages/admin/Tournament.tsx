@@ -9,7 +9,7 @@ import type { Tournament as T } from "../../types";
 export default function Tournament() {
   const qc = useQueryClient();
   const { data, days, isLoading } = useTournament();
-  const [form, setForm] = useState({ name: "", startDate: "", endDate: "", slotMinutes: 90, minRestMinutes: 90 });
+  const [form, setForm] = useState({ name: "", startDate: "", endDate: "", zoneEndDate: "", slotMinutes: 90, minRestMinutes: 90 });
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -18,6 +18,7 @@ export default function Tournament() {
         name: data.name,
         startDate: data.startDate ?? "",
         endDate: data.endDate ?? "",
+        zoneEndDate: data.zoneEndDate ?? "",
         slotMinutes: data.slotMinutes,
         minRestMinutes: data.minRestMinutes,
       });
@@ -25,11 +26,16 @@ export default function Tournament() {
   }, [data]);
 
   const save = useMutation({
-    mutationFn: () => api<{ tournament: T; removedSlots: number }>("/tournament", { method: "PUT", body: form }),
+    mutationFn: () => api<{ tournament: T; removedSlots: number }>("/tournament", {
+        method: "PUT",
+        body: { ...form, zoneEndDate: form.zoneEndDate && days.includes(form.zoneEndDate) ? form.zoneEndDate : null },
+      }),
     onSuccess: (r) => {
       qc.setQueryData(["tournament"], r.tournament);
       qc.invalidateQueries({ queryKey: ["pairs"] });
       qc.invalidateQueries({ queryKey: ["courts"] });
+      qc.invalidateQueries({ queryKey: ["zones"] });
+      qc.invalidateQueries({ queryKey: ["schedule"] });
       setMessage({
         ok: true,
         text:
@@ -85,6 +91,22 @@ export default function Tournament() {
           <p className="-mt-2 text-xs text-muted">
             {days.length} día(s): {days.map(dayLong).join(", ")}
           </p>
+        )}
+
+        {days.length > 1 && (
+          <div className="max-w-sm">
+            <label className="label" htmlFor="t-zone-end">
+              Último día de zonas
+            </label>
+            <select id="t-zone-end" className="input" value={form.zoneEndDate || days[1]} onChange={(e) => set("zoneEndDate", e.target.value)}>
+              {days.map((d) => (
+                <option key={d} value={d}>
+                  {dayLong(d)}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted">Los partidos de zona se programan desde el primer día hasta este. Después va la llave.</p>
+          </div>
         )}
 
         <div className="grid gap-4 sm:grid-cols-2">

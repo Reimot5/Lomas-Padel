@@ -26,8 +26,13 @@ export default function Pairs() {
   const [search, setSearch] = useState("");
 
   const remove = useMutation({
-    mutationFn: (id: number) => api(`/pairs/${id}`, { method: "DELETE" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pairs"] }),
+    mutationFn: (id: number) => api<{ notice: string | null }>(`/pairs/${id}`, { method: "DELETE" }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["pairs"] });
+      qc.invalidateQueries({ queryKey: ["zones"] });
+      qc.invalidateQueries({ queryKey: ["schedule"] });
+      if (r?.notice) alert(r.notice);
+    },
     onError: (err) => alert(errorMessage(err)),
   });
 
@@ -102,7 +107,11 @@ export default function Pairs() {
                   <button
                     className="btn btn-danger px-3 py-1.5 text-xs"
                     disabled={remove.isPending}
-                    onClick={() => confirm(`¿Borrar a ${p.player1} / ${p.player2}?`) && remove.mutate(p.id)}
+                    onClick={() =>
+                      confirm(
+                        `¿Borrar a ${p.player1} / ${p.player2}?${p.zone ? ` Sale de la Zona ${p.zone.name} y se borran sus partidos de zona.` : ""}`,
+                      ) && remove.mutate(p.id)
+                    }
                   >
                     Borrar
                   </button>

@@ -5,8 +5,10 @@ import AdminHome from "./pages/admin/AdminHome";
 import Courts from "./pages/admin/Courts";
 import Login from "./pages/admin/Login";
 import Pairs from "./pages/admin/Pairs";
+import Schedule from "./pages/admin/Schedule";
 import Tournament from "./pages/admin/Tournament";
 import Users from "./pages/admin/Users";
+import Zones from "./pages/admin/Zones";
 import Placeholder from "./pages/Placeholder";
 import Home from "./pages/public/Home";
 
@@ -27,8 +29,8 @@ export default function App() {
         <Route path="torneo" element={<Tournament />} />
         <Route path="parejas" element={<Pairs />} />
         <Route path="canchas" element={<Courts />} />
-        <Route path="zonas" element={<Placeholder title="Zonas" text="Armado de zonas: etapa 3." admin />} />
-        <Route path="programacion" element={<Placeholder title="Programación" text="Motor de fixture y grilla: etapas 3 y 4." admin />} />
+        <Route path="zonas" element={<Zones />} />
+        <Route path="programacion" element={<Schedule />} />
         <Route path="resultados" element={<Placeholder title="Resultados" text="Carga de resultados: etapa 4." admin />} />
         <Route path="llave" element={<Placeholder title="Llave" text="Llave de eliminación: etapa 5." admin />} />
         <Route path="usuarios" element={<Users />} />

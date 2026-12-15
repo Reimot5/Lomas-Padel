@@ -9,6 +9,7 @@ import { errorHandler, HttpError } from "./http.js";
 import { authRouter } from "./routes/auth.js";
 import { courtsRouter } from "./routes/courts.js";
 import { pairsRouter } from "./routes/pairs.js";
+import { scheduleRouter, zonesRouter } from "./routes/planning.js";
 import { publicRouter } from "./routes/public.js";
 import { tournamentRouter } from "./routes/tournament.js";
 import { usersRouter } from "./routes/users.js";
@@ -28,6 +29,8 @@ api.use("/public", publicRouter);
 api.use("/tournament", requireAdmin, tournamentRouter);
 api.use("/courts", requireAdmin, courtsRouter);
 api.use("/pairs", requireAdmin, pairsRouter);
+api.use("/zones", requireAdmin, zonesRouter);
+api.use("/schedule", requireAdmin, scheduleRouter);
 api.use("/users", requireAdmin, usersRouter);
 api.use((_req) => {
   throw new HttpError(404, "Endpoint inexistente");
