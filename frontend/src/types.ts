@@ -183,3 +183,37 @@ export interface BracketView {
   rounds: { phase: string; label: string; matches: BracketMatch[] }[];
   warnings: { matchId: number; message: string }[];
 }
+
+export interface PublicPair extends PairRef {
+  players: string[];
+}
+
+export interface PublicMatch {
+  id: number;
+  phase: string;
+  name: string;
+  zone: string | null;
+  pair1: PublicPair | null;
+  pair2: PublicPair | null;
+  date: string | null;
+  startMin: number | null;
+  court: string | null;
+  status: ScheduleMatch["status"];
+  winnerId: number | null;
+  sets: SetScore[];
+}
+
+export interface PublicOverview {
+  tournament: {
+    name: string;
+    startDate: string | null;
+    endDate: string | null;
+    status: "SETUP" | "ZONES" | "BRACKET" | "FINISHED";
+    slotMinutes: number;
+    schedulePublished: boolean;
+    bracketPublished: boolean;
+  };
+  zones: { zone: string; complete: boolean; matchesPlayed: number; matchesTotal: number; rows: StandingRow[] }[];
+  matches: PublicMatch[];
+  bracket: { phase: string; label: string; matches: BracketMatch[] }[] | null;
+}

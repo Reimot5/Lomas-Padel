@@ -9,6 +9,7 @@ const steps = [
   { to: "/admin/zonas", title: "Zonas", text: "Armado manual, aleatorio o por compatibilidad horaria." },
   { to: "/admin/programacion", title: "Programación", text: "Fixture automático, conflictos y publicación." },
   { to: "/admin/resultados", title: "Resultados", text: "Carga de marcadores por set y W.O." },
+  { to: "/admin/llave", title: "Llave", text: "Cuadro desde octavos, horarios de cruces y avance de ganadores." },
 ];
 
 export default function AdminHome() {

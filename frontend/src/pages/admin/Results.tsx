@@ -149,7 +149,7 @@ function ZoneCard({
   );
 }
 
-function StandingsTable({ rows }: { rows: StandingRow[] }) {
+export function StandingsTable({ rows }: { rows: StandingRow[] }) {
   return (
     <div className="overflow-x-auto">
       <table className="tabular w-full text-sm">
