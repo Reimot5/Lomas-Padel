@@ -15,3 +15,15 @@ export function argentinaNow(): { date: string; min: number } {
   );
   return { date: `${parts.year}-${parts.month}-${parts.day}`, min: Number(parts.hour) * 60 + Number(parts.minute) };
 }
+
+/**
+ * Antes de las 03:00 seguimos en la jornada del día anterior: 00:15 del viernes es el minuto 1455 del jueves,
+ * que es como se guardan los partidos que terminan (o empiezan) después de medianoche.
+ */
+export function argentinaNowInJornada(): { date: string; min: number } {
+  const now = argentinaNow();
+  if (now.min >= 3 * 60) return now;
+  const d = new Date(`${now.date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return { date: d.toISOString().slice(0, 10), min: now.min + 1440 };
+}

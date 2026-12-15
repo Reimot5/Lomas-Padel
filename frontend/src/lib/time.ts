@@ -1,15 +1,19 @@
 import type { Slot } from "../types";
 
-/** 1110 -> "18:30" */
+/** Una jornada puede seguir después de medianoche hasta las 03:00 (minutos > 1440 = madrugada siguiente). */
+export const DAY_END_MIN = 27 * 60;
+
+/** 1110 -> "18:30"; 1470 -> "00:30" (madrugada, del mismo día de torneo) */
 export function fmtMin(min: number): string {
-  const h = Math.floor(min / 60);
+  const h = Math.floor(min / 60) % 24;
   const m = min % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 /** 1110 -> "18:30", 1080 -> "18" (versión corta para resúmenes) */
 export function fmtMinShort(min: number): string {
-  return min % 60 === 0 ? String(min / 60) : fmtMin(min);
+  if (min === 1440) return "24";
+  return min % 60 === 0 ? String((min / 60) % 24) : fmtMin(min);
 }
 
 function parseDate(date: string): Date {

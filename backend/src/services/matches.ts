@@ -1,4 +1,4 @@
-import { fromDbDate, toDbDate } from "../availability.js";
+import { DAY_END_MIN, fromDbDate, toDbDate } from "../availability.js";
 import { prisma } from "../db.js";
 import { fmtDay, fmtMin, pairLabel } from "../engine/format.js";
 import { HttpError } from "../http.js";
@@ -53,7 +53,7 @@ export async function moveMatch(id: number, target: MoveTarget | null) {
   if (target.date < fromDbDate(t.startDate) || target.date > fromDbDate(t.endDate)) {
     throw new HttpError(400, "El día está fuera de las fechas del torneo");
   }
-  if (target.startMin < 0 || target.startMin + t.slotMinutes > 1440 || target.startMin % 15 !== 0) {
+  if (target.startMin < 0 || target.startMin + t.slotMinutes > DAY_END_MIN || target.startMin % 15 !== 0) {
     throw new HttpError(400, "Horario inválido");
   }
 

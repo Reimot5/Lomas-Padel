@@ -1,7 +1,7 @@
 /** Formatos para los mensajes del diagnóstico (en castellano). */
 
 export function fmtMin(min: number): string {
-  const h = Math.floor(min / 60);
+  const h = Math.floor(min / 60) % 24; // después de medianoche: 1470 -> 0:30
   const m = min % 60;
   return m === 0 ? `${h}` : `${h}:${String(m).padStart(2, "0")}`;
 }

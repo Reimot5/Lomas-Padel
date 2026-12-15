@@ -9,7 +9,7 @@ import {
   usePublic,
 } from "../../components/public/shared";
 import { dayLong } from "../../lib/time";
-import { argentinaNow } from "../../lib/now";
+import { argentinaNowInJornada } from "../../lib/now";
 import type { PublicOverview } from "../../types";
 
 const statusLabel: Record<PublicOverview["tournament"]["status"], string> = {
@@ -24,7 +24,7 @@ export default function Home() {
   if (isLoading || !data) return <Loading />;
   const t = data.tournament;
 
-  const now = argentinaNow();
+  const now = argentinaNowInJornada();
   const abs = (date: string, min: number) =>
     `${date} ${String(min).padStart(4, "0")}`;
   const nowKey = abs(now.date, now.min);

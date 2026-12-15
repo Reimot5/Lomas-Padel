@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { dayNumber, dayShort, fmtMin, mergeSlots, minutesByDay } from "../lib/time";
+import { DAY_END_MIN, dayNumber, dayShort, fmtMin, mergeSlots, minutesByDay } from "../lib/time";
 import type { Slot } from "../types";
 
 const STEP = 30;
@@ -42,7 +42,7 @@ export default function AvailabilityPicker({
   const earliest = value.reduce((min, s) => Math.min(min, s.startMin), DEFAULT_FROM_HOUR * 60);
   const rows = useMemo(() => {
     const list: number[] = [];
-    for (let m = Math.floor(earliest / 60) * 60; m < 1440; m += STEP) list.push(m);
+    for (let m = Math.floor(earliest / 60) * 60; m < DAY_END_MIN; m += STEP) list.push(m);
     return list;
   }, [earliest]);
 
@@ -95,7 +95,7 @@ export default function AvailabilityPicker({
   const [quickTo, setQuickTo] = useState(23 * 60);
   const timeOptions = useMemo(() => {
     const list: number[] = [];
-    for (let m = 0; m <= 1440; m += STEP) list.push(m);
+    for (let m = 0; m <= DAY_END_MIN; m += STEP) list.push(m);
     return list;
   }, []);
 
@@ -145,7 +145,7 @@ export default function AvailabilityPicker({
           <select className="input tabular py-1.5" value={quickFrom} onChange={(e) => setQuickFrom(Number(e.target.value))}>
             {timeOptions.slice(0, -1).map((m) => (
               <option key={m} value={m}>
-                {fmtMin(m)}
+                {timeLabel(m)}
               </option>
             ))}
           </select>
@@ -155,7 +155,7 @@ export default function AvailabilityPicker({
           <select className="input tabular py-1.5" value={quickTo} onChange={(e) => setQuickTo(Number(e.target.value))}>
             {timeOptions.slice(1).map((m) => (
               <option key={m} value={m}>
-                {m === 1440 ? "24:00" : fmtMin(m)}
+                {timeLabel(m)}
               </option>
             ))}
           </select>
@@ -176,7 +176,10 @@ export default function AvailabilityPicker({
         </button>
       </div>
 
-      <p className="text-xs text-muted">Tocá o arrastrá sobre la grilla para marcar (podés abarcar varios días); si empezás sobre un bloque marcado, se borra.</p>
+      <p className="text-xs text-muted">
+        Tocá o arrastrá sobre la grilla para marcar (podés abarcar varios días); si empezás sobre un bloque marcado, se borra. Las
+        filas después de las 24 son la madrugada siguiente (hasta las 03:00) y cuentan como parte del mismo día.
+      </p>
 
       {/* grilla */}
       <div className="overflow-x-auto rounded-lg border border-line">
@@ -223,6 +226,12 @@ export default function AvailabilityPicker({
   );
 }
 
+/** Etiqueta para los selectores: 24:00 es el fin del día; después, "00:30 (madrugada)". */
+function timeLabel(m: number): string {
+  if (m === 1440) return "24:00";
+  return m > 1440 ? `${fmtMin(m)} (madrugada)` : fmtMin(m);
+}
+
 function Row({
   min,
   days,
@@ -235,9 +244,15 @@ function Row({
   onPointerDown: (e: React.PointerEvent) => void;
 }) {
   const fullHour = min % 60 === 0;
+  const midnight = min === 1440;
   return (
     <>
-      <div className={`tabular pr-2 text-right text-[11px] leading-none text-muted ${fullHour ? "border-t border-line pt-1" : ""}`}>
+      <div
+        className={`tabular pr-2 text-right text-[11px] leading-none ${min >= 1440 ? "text-pending" : "text-muted"} ${
+          fullHour ? "border-t border-line pt-1" : ""
+        } ${midnight ? "border-t-2 border-t-pending/60" : ""}`}
+        title={min >= 1440 ? "Madrugada del día siguiente (cuenta como parte de este día)" : undefined}
+      >
         {fullHour ? fmtMin(min) : ""}
       </div>
       {days.map((d) => {
@@ -250,7 +265,7 @@ function Row({
             onPointerDown={onPointerDown}
             style={{ touchAction: "none" }}
             className={`h-5 cursor-pointer border-l border-line transition-colors ${
-              fullHour ? "border-t border-t-line" : "border-t border-t-line/40"
+              midnight ? "border-t-2 border-t-pending/60" : fullHour ? "border-t border-t-line" : "border-t border-t-line/40"
             } ${on ? "bg-accent/80 hover:bg-accent" : "hover:bg-surface-2"}`}
           />
         );

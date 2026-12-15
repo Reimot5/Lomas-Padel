@@ -4,13 +4,19 @@ import { HttpError } from "./http.js";
 /** Granularidad de las franjas horarias (el selector del front marca bloques de 30 minutos). */
 export const STEP_MIN = 30;
 
+/**
+ * Una jornada puede seguir después de medianoche hasta las 03:00: un turno de las 23 a las 00:30 se
+ * guarda en el día en que empieza, con minutos mayores a 1440 (00:30 = 1470).
+ */
+export const DAY_END_MIN = 27 * 60;
+
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida (AAAA-MM-DD)");
 
 export const slotSchema = z
   .object({
     date: dateString,
-    startMin: z.number().int().min(0).max(1440),
-    endMin: z.number().int().min(0).max(1440),
+    startMin: z.number().int().min(0).max(DAY_END_MIN),
+    endMin: z.number().int().min(0).max(DAY_END_MIN),
   })
   .refine((s) => s.startMin < s.endMin, "La hora de fin debe ser posterior a la de inicio")
   .refine((s) => s.startMin % STEP_MIN === 0 && s.endMin % STEP_MIN === 0, `Los horarios van de a ${STEP_MIN} minutos`);
