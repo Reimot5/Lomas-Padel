@@ -1,0 +1,7 @@
+# Proxy HTTPS delante de la app. Saca y renueva el certificado de Let's Encrypt solo
+# y redirige http:// (puerto 80) a https:// (puerto 443).
+# DOMAIN sale del .env (si hay varios, separados por coma: lomaspadel.com.ar, www.lomaspadel.com.ar).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
