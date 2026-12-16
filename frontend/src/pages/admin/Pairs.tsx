@@ -4,6 +4,7 @@ import { api } from "../../api";
 import AvailabilityPicker from "../../components/AvailabilityPicker";
 import EmptyState from "../../components/EmptyState";
 import Modal from "../../components/Modal";
+import PairTimes from "../../components/PairTimes";
 import PageHeader from "../../components/PageHeader";
 import { errorMessage, useTournament } from "../../hooks";
 import { summarizeSlots } from "../../lib/time";
@@ -23,6 +24,7 @@ export default function Pairs() {
   const { data: pairs = [], isLoading } = useQuery({ queryKey: ["pairs"], queryFn: () => api<Pair[]>("/pairs") });
   const [editing, setEditing] = useState<Draft | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [timesOpen, setTimesOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   const remove = useMutation({
@@ -51,6 +53,9 @@ export default function Pairs() {
         subtitle="Jugadores, cabezas de serie y horarios en que cada pareja puede jugar."
         actions={
           <>
+            <button className="btn btn-ghost" disabled={pairs.length === 0} onClick={() => setTimesOpen(true)}>
+              Ver horarios
+            </button>
             <button className="btn btn-ghost" onClick={() => setBulkOpen(true)}>
               Carga masiva
             </button>
@@ -123,6 +128,17 @@ export default function Pairs() {
         </div>
       )}
 
+      {timesOpen && (
+        <PairTimes
+          title="Horarios de las parejas"
+          pairIds={[...pairs]
+            .sort((a, b) => (a.zone?.name ?? "~").localeCompare(b.zone?.name ?? "~") || a.id - b.id)
+            .map((p) => p.id)}
+          days={days}
+          showCommon={false}
+          onClose={() => setTimesOpen(false)}
+        />
+      )}
       {editing && <PairEditor draft={editing} days={days} onClose={() => setEditing(null)} />}
       {bulkOpen && <BulkImport onClose={() => setBulkOpen(false)} />}
     </>

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import EmptyState from "../../components/EmptyState";
 import PageHeader from "../../components/PageHeader";
+import PairTimes from "../../components/PairTimes";
 import { errorMessage } from "../../hooks";
 import type { PairRef, ZonesOverview } from "../../types";
 
@@ -29,6 +30,7 @@ export default function Zones() {
   const [notice, setNotice] = useState<string | null>(null);
   // borrador de cambios a mano: zona -> parejas. null = sin cambios pendientes
   const [draft, setDraft] = useState<Map<number, number[]> | null>(null);
+  const [timesOf, setTimesOf] = useState<number | null>(null);
 
   const mutation = useMutation({
     mutationFn: ({ method, path, body }: { method: string; path: string; body?: unknown }) => api<ZonesOverview>(path, { method, body }),
@@ -182,6 +184,11 @@ export default function Zones() {
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="font-semibold">Zona {z.name}</h2>
                   <div className="flex items-center gap-2">
+                    {z.pairs.length > 0 && (
+                      <button className="text-xs text-muted hover:text-accent" onClick={() => setTimesOf(z.id)} title="Ver los horarios de las parejas de la zona">
+                        Horarios
+                      </button>
+                    )}
                     {z.minCommon != null && (
                       <span className={`tabular text-xs ${commonTone(z.minCommon)}`} title="Mínimo de turnos en común entre dos parejas de la zona">
                         mín. {z.minCommon}
@@ -272,6 +279,19 @@ export default function Zones() {
           )}
         </>
       )}
+
+      {timesOf != null &&
+        (() => {
+          const z = view.find((x) => x.id === timesOf);
+          return z ? (
+            <PairTimes
+              title={`Horarios · Zona ${z.name}${dirty ? " (borrador)" : ""}`}
+              pairIds={z.pairs.map((p) => p.id)}
+              days={data.days}
+              onClose={() => setTimesOf(null)}
+            />
+          ) : null;
+        })()}
 
       {dirty && (
         <>
