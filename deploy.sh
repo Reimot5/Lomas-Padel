@@ -16,12 +16,10 @@ git reset --hard origin/main
 docker compose up -d --build --remove-orphans
 docker image prune -f >/dev/null
 
-PORT=$(grep -E '^APP_PORT=' .env | cut -d= -f2 | tr -d '[:space:]')
-PORT=${PORT:-3008}
-
-echo "Esperando que la app responda en el puerto $PORT..."
+# la app no expone puertos (solo Caddy): el chequeo se hace desde adentro del contenedor
+echo "Esperando que la app responda..."
 for i in $(seq 1 30); do
-  if curl -fsS "http://localhost:$PORT/api/health" >/dev/null 2>&1; then
+  if docker compose exec -T app node -e "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" >/dev/null 2>&1; then
     echo "Deploy OK"
     exit 0
   fi

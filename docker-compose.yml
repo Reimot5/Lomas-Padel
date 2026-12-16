@@ -5,8 +5,7 @@ services:
     build: .
     container_name: lomas-padel-app
     restart: unless-stopped
-    ports:
-      - "${APP_PORT:-3008}:3000"
+    # sin "ports": solo se llega a través de Caddy (80/443)
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?schema=public
       JWT_SECRET: ${JWT_SECRET}

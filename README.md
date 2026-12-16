@@ -30,7 +30,7 @@ npm run dev
 
 Admin inicial en desarrollo: `admin` / `admin1234` (definido en `backend/.env`).
 
-Para probar la imagen de producción en tu máquina: copiar `.env.example` a `.env`, completar y correr `docker compose up -d --build`.
+Para probar la imagen de producción en tu máquina: copiar `.env.example` a `.env`, completar (con `DOMAIN=localhost`) y correr `docker compose up -d --build`; queda en https://localhost (o en el `HTTPS_PORT` que pongas).
 
 ### Datos de prueba
 
@@ -62,6 +62,6 @@ Cada push a `main` dispara `.github/workflows/deploy.yml`, que entra al VPS por 
 
 Secrets del repositorio en GitHub: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`.
 
-En el VPS el proyecto vive en `/root/lomas-padel`, con su `.env` (no versionado). La app se expone en el puerto `APP_PORT` (3008); la base no se expone.
+En el VPS el proyecto vive en `/root/lomas-padel`, con su `.env` (no versionado). Ni la app ni la base exponen puertos: se entra solo por Caddy.
 
 HTTPS: el contenedor `caddy` atiende los puertos 80 y 443 para el dominio `DOMAIN` del `.env`, saca y renueva solo el certificado de Let's Encrypt y redirige `http://` a `https://`. El dominio tiene que apuntar a la IP del VPS. Para cambiarlo, editar `DOMAIN` en el `.env` y correr `docker compose up -d caddy`.
