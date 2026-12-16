@@ -26,6 +26,7 @@ services:
       - "${HTTPS_PORT:-443}:443/udp"
     environment:
       DOMAIN: ${DOMAIN:?Falta DOMAIN en el .env}
+      CANONICAL_HOST: ${CANONICAL_HOST:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
