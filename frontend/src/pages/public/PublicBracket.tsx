@@ -1,3 +1,4 @@
+import BracketTree from "../../components/BracketTree";
 import EmptyState from "../../components/EmptyState";
 import { isDone, Loading, usePublic } from "../../components/public/shared";
 import { fmtMin } from "../../lib/time";
@@ -15,18 +16,7 @@ export default function PublicBracket() {
       <h1 className="mb-1 text-2xl font-semibold">Llave</h1>
       <p className="mb-6 text-sm text-muted">Eliminación directa. Deslizá hacia el costado para ver todas las rondas.</p>
       <div className="-mx-4 overflow-x-auto px-4 pb-2">
-        <div className="flex min-w-max gap-5">
-          {data.bracket.map((round) => (
-            <div key={round.phase} className="flex w-52 flex-col">
-              <h2 className="label mb-3 text-center">{round.label}</h2>
-              <div className="flex flex-1 flex-col justify-around gap-3">
-                {round.matches.map((m) => (
-                  <Card key={m.pos} m={m} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <BracketTree rounds={data.bracket} keyOf={(m) => m.pos} render={(m) => <Card m={m} />} />
       </div>
     </>
   );

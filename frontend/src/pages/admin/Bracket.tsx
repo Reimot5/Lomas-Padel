@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import BracketTree from "../../components/BracketTree";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
@@ -178,18 +179,11 @@ export default function Bracket() {
 
       {/* cuadro */}
       <div className="card overflow-x-auto p-4">
-        <div className="flex min-w-max gap-6">
-          {data.rounds.map((round) => (
-            <div key={round.phase} className="flex w-52 flex-col">
-              <h3 className="label mb-3 text-center">{round.label}</h3>
-              <div className="flex flex-1 flex-col justify-around gap-3">
-                {round.matches.map((m) => (
-                  <MatchCard key={m.pos} m={m} warned={m.id != null && warned.has(m.id)} onOpen={() => m.id != null && setOpen(m.id)} />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <BracketTree
+          rounds={data.rounds}
+          keyOf={(m) => m.pos}
+          render={(m) => <MatchCard m={m} warned={m.id != null && warned.has(m.id)} onOpen={() => m.id != null && setOpen(m.id)} />}
+        />
       </div>
 
       {selected && <MatchModal key={selected.id} m={selected} data={data} onClose={() => setOpen(null)} />}
