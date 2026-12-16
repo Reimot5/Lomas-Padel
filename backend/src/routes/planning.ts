@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { parse, parseId } from "../http.js";
 import { setPublished } from "../services/matches.js";
+import { discardStage } from "../services/publishing.js";
 import {
   addZone,
   applySuggestion,
@@ -84,5 +85,11 @@ scheduleRouter.post("/suggestions/apply", async (req, res) => {
 scheduleRouter.post("/publish", async (req, res) => {
   const { published } = parse(z.object({ published: z.boolean() }), req.body);
   await setPublished(published);
+  res.json(await getSchedule());
+});
+
+/** Vuelve la grilla a lo publicado. */
+scheduleRouter.post("/discard", async (_req, res) => {
+  await discardStage("ZONE");
   res.json(await getSchedule());
 });

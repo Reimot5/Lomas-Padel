@@ -3,6 +3,7 @@ import BracketTree from "../../components/BracketTree";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import DraftBar from "../../components/DraftBar";
 import EmptyState from "../../components/EmptyState";
 import Modal from "../../components/Modal";
 import PageHeader from "../../components/PageHeader";
@@ -161,7 +162,9 @@ export default function Bracket() {
             Armar cruces
           </button>
         )}
-        <span className={`text-xs ${data.published ? "text-win" : "text-pending"}`}>{data.published ? "Publicada" : "Borrador"}</span>
+        <span className={`text-xs ${data.published && !data.draftChanges ? "text-win" : "text-pending"}`}>
+          {!data.published ? "Borrador" : data.draftChanges ? "Publicada, con cambios sin publicar" : "Publicada"}
+        </span>
       </div>
 
       {data.warnings.length > 0 && (
@@ -187,6 +190,12 @@ export default function Bracket() {
       </div>
 
       {selected && <MatchModal key={selected.id} m={selected} data={data} onClose={() => setOpen(null)} />}
+      <DraftBar
+        count={data.draftChanges}
+        busy={action.isPending}
+        onPublish={() => run("/publish", "POST", { published: true })}
+        onDiscard={() => run("/discard")}
+      />
     </>
   );
 }
@@ -205,12 +214,15 @@ function MatchCard({ m, warned, onOpen }: { m: BracketMatch; warned: boolean; on
   return (
     <button
       onClick={onOpen}
-      className={`w-full rounded-lg border bg-surface-2 px-3 py-2 text-left text-sm transition-colors hover:border-accent/50 ${warned ? "border-loss/60" : "border-line"}`}
+      className={`w-full rounded-lg border bg-surface-2 px-3 py-2 text-left text-sm transition-colors hover:border-accent/50 ${
+        warned ? "border-loss/60" : m.draft ? "border-dashed border-pending/70" : "border-line"
+      }`}
     >
       <div className="mb-1 text-[11px] leading-tight text-muted">
         <div className="flex items-center gap-1.5">
           <span className="font-medium text-fg/80">{m.name}</span>
           {warned && <span className="text-loss">⚠</span>}
+          {m.draft && <span className="text-pending">sin publicar</span>}
           {m.locked && <span className="ml-auto text-accent">bloqueado</span>}
         </div>
         <div className="tabular">{m.startMin != null ? `${m.dateLabel} ${fmtMin(m.startMin)} · ${m.court}` : "sin horario"}</div>

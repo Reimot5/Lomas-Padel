@@ -2,7 +2,7 @@ import { Router } from "express";
 import { fromDbDate } from "../availability.js";
 import { prisma } from "../db.js";
 import { matchName, type BracketPhase } from "../engine/bracket.js";
-import { pairLabel } from "../engine/format.js";
+import { fmtDay, pairLabel } from "../engine/format.js";
 import { compareZoneNames } from "../engine/zones.js";
 import { bracketView } from "../services/bracket.js";
 import { standingsByZone } from "../services/results.js";
@@ -27,12 +27,35 @@ publicRouter.get("/overview", async (_req, res) => {
     res.json(null);
     return;
   }
-  const [matches, standings] = await Promise.all([
+  const [matches, standings, courts] = await Promise.all([
     prisma.match.findMany({
-      include: { pair1: true, pair2: true, zone: { select: { name: true } }, court: { select: { name: true } }, sets: { orderBy: { setNumber: "asc" } } },
+      include: { pair1: true, pair2: true, zone: { select: { name: true } }, sets: { orderBy: { setNumber: "asc" } } },
     }),
     standingsByZone(),
+    prisma.court.findMany({ select: { id: true, name: true } }),
   ]);
+  const courtName = (id: number | null) => (id == null ? null : (courts.find((c) => c.id === id)?.name ?? null));
+
+  /**
+   * Lugar que ve la gente: el publicado (los movimientos sin publicar no se ven).
+   * Un partido jugado muestra donde se jugó. Si su último cambio publicado fue de cancha u horario, se avisa.
+   */
+  const slotOf = (m: (typeof matches)[number]) => {
+    const done = m.status === "PLAYED" || m.status === "WALKOVER";
+    const date = done ? m.date : m.pubDate;
+    const startMin = done ? m.startMin : m.pubStartMin;
+    const courtId = done ? m.courtId : m.pubCourtId;
+    const prevDay = m.prevDate ? fromDbDate(m.prevDate) : null;
+    const day = date ? fromDbDate(date) : null;
+    const time = prevDay !== day || m.prevStartMin !== startMin;
+    const court = m.prevCourtId !== courtId;
+    const change =
+      !done && m.changedAt && date && (time || court)
+        ? { time, court, at: m.changedAt.toISOString(), prevDate: prevDay, prevStartMin: m.prevStartMin, prevCourt: courtName(m.prevCourtId) }
+        : null;
+    return { date: day, startMin, court: courtName(courtId), change };
+  };
+  const byId = new Map(matches.map((m) => [m.id, m]));
 
   const anyResult = matches.some((m) => m.status === "PLAYED" || m.status === "WALKOVER");
   // las zonas se ven con el fixture publicado o cuando ya hay resultados
@@ -44,6 +67,7 @@ publicRouter.get("/overview", async (_req, res) => {
     .map((m) => {
       const done = m.status === "PLAYED" || m.status === "WALKOVER";
       const timeVisible = m.phase === "ZONE" ? t.schedulePublished || done : t.bracketPublished;
+      const slot = slotOf(m);
       return {
         id: m.id,
         phase: m.phase,
@@ -51,9 +75,10 @@ publicRouter.get("/overview", async (_req, res) => {
         zone: m.zone?.name ?? null,
         pair1: ref(m.pair1),
         pair2: ref(m.pair2),
-        date: timeVisible && m.date ? fromDbDate(m.date) : null,
-        startMin: timeVisible ? m.startMin : null,
-        court: timeVisible ? (m.court?.name ?? null) : null,
+        date: timeVisible ? slot.date : null,
+        startMin: timeVisible ? slot.startMin : null,
+        court: timeVisible ? slot.court : null,
+        change: timeVisible ? slot.change : null,
         status: m.status,
         winnerId: m.winnerId,
         sets: m.sets.map((s) => ({ games1: s.games1, games2: s.games2 })),
@@ -67,21 +92,26 @@ publicRouter.get("/overview", async (_req, res) => {
     bracket = view.rounds.map((r) => ({
       phase: r.phase,
       label: r.label,
-      matches: r.matches.map((m) => ({
-        id: m.id,
-        pos: m.pos,
-        name: m.name,
-        bye: m.bye,
-        side1: m.side1,
-        side2: m.side2,
-        date: "date" in m ? m.date : null,
-        dateLabel: "dateLabel" in m ? m.dateLabel : null,
-        startMin: "startMin" in m ? m.startMin : null,
-        court: "court" in m ? m.court : null,
-        status: "status" in m ? m.status : null,
-        winnerId: "winnerId" in m ? m.winnerId : null,
-        sets: "sets" in m ? m.sets : [],
-      })),
+      matches: r.matches.map((m) => {
+        const row = m.id != null ? byId.get(m.id) : undefined;
+        const slot = row ? slotOf(row) : null;
+        return {
+          id: m.id,
+          pos: m.pos,
+          name: m.name,
+          bye: m.bye,
+          side1: m.side1,
+          side2: m.side2,
+          date: slot?.date ?? null,
+          dateLabel: slot?.date ? fmtDay(slot.date) : null,
+          startMin: slot?.startMin ?? null,
+          court: slot?.court ?? null,
+          change: slot?.change ?? null,
+          status: "status" in m ? m.status : null,
+          winnerId: "winnerId" in m ? m.winnerId : null,
+          sets: "sets" in m ? m.sets : [],
+        };
+      }),
     }));
   }
 

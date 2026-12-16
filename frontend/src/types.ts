@@ -88,6 +88,8 @@ export interface ScheduleMatch {
   startMin: number | null;
   status: "PENDING" | "SCHEDULED" | "PLAYED" | "WALKOVER";
   locked: boolean;
+  /** movido y todavía sin publicar */
+  draft: boolean;
 }
 
 export interface ScheduleView {
@@ -95,6 +97,8 @@ export interface ScheduleView {
   courts: { id: number; name: string }[];
   capacity: { days: { date: string; turns: number }[]; totalTurns: number; matches: number };
   turns: { courtId: number; date: string; start: number }[];
+  /** partidos movidos que la parte pública todavía no ve */
+  draftChanges: number;
   matches: ScheduleMatch[];
   issues: Issue[];
   warnings: { matchId: number; message: string }[];
@@ -167,6 +171,8 @@ export interface BracketMatch {
   status?: ScheduleMatch["status"];
   winnerId?: number | null;
   locked?: boolean;
+  draft?: boolean;
+  change?: MatchChange | null;
   sets?: SetScore[];
 }
 
@@ -177,6 +183,7 @@ export interface BracketView {
   allDays: string[];
   slotMinutes: number;
   published: boolean;
+  draftChanges: number;
   stale: boolean;
   filled: boolean;
   zonesState: { played: number; total: number; complete: boolean; tiedZones: string[] };
@@ -200,9 +207,20 @@ export interface PublicMatch {
   date: string | null;
   startMin: number | null;
   court: string | null;
+  change: MatchChange | null;
   status: ScheduleMatch["status"];
   winnerId: number | null;
   sets: SetScore[];
+}
+
+/** Último cambio publicado de horario o cancha: lo que se veía antes. */
+export interface MatchChange {
+  time: boolean;
+  court: boolean;
+  at: string;
+  prevDate: string | null;
+  prevStartMin: number | null;
+  prevCourt: string | null;
 }
 
 export interface PublicOverview {

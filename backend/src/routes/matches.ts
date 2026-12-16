@@ -4,6 +4,7 @@ import { parse, parseId } from "../http.js";
 import { clearResult, moveMatch, resultsView, setLocked, setResult } from "../services/matches.js";
 import { bracketView, clearBracket, fillBracket, generateBracket, scheduleBracketMatches, setBracketPublished, unfillBracket } from "../services/bracket.js";
 import { getSchedule } from "../services/planning.js";
+import { discardStage } from "../services/publishing.js";
 import { setTiebreak } from "../services/results.js";
 
 /** Partidos: mover, bloquear y resultados. Se monta detrás de requireAdmin. */
@@ -89,5 +90,9 @@ bracketRouter.post("/unfill", async (_req, res) => {
 bracketRouter.post("/publish", async (req, res) => {
   const { published } = parse(z.object({ published: z.boolean() }), req.body);
   await setBracketPublished(published);
+  res.json(await bracketView());
+});
+bracketRouter.post("/discard", async (_req, res) => {
+  await discardStage("BRACKET");
   res.json(await bracketView());
 });

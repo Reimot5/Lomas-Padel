@@ -3,7 +3,7 @@
 // Horarios: minutos desde la medianoche (ej. 18:30 = 1110), para evitar problemas de zona horaria.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
 }
 
@@ -22,9 +22,9 @@ model AdminUser {
 }
 
 enum TournamentStatus {
-  SETUP     // cargando parejas, canchas y horarios
-  ZONES     // fase de zonas en juego
-  BRACKET   // llave en juego
+  SETUP // cargando parejas, canchas y horarios
+  ZONES // fase de zonas en juego
+  BRACKET // llave en juego
   FINISHED
 
   @@map("tournament_status")
@@ -110,7 +110,7 @@ model CourtAvailability {
 
 enum MatchPhase {
   ZONE
-  PRELIM    // cruces previos cuando hay más de 16 clasificados
+  PRELIM // cruces previos cuando hay más de 16 clasificados
   ROUND_OF_16
   QUARTER
   SEMI
@@ -120,7 +120,7 @@ enum MatchPhase {
 }
 
 enum MatchStatus {
-  PENDING    // sin horario
+  PENDING // sin horario
   SCHEDULED
   PLAYED
   WALKOVER
@@ -129,25 +129,34 @@ enum MatchStatus {
 }
 
 model Match {
-  id          Int         @id @default(autoincrement())
-  phase       MatchPhase
-  zoneId      Int?        @map("zone_id")
-  zone        Zone?       @relation(fields: [zoneId], references: [id], onDelete: Cascade)
-  bracketPos  Int?        @map("bracket_pos")
-  pair1Id     Int?        @map("pair1_id")
-  pair1       Pair?       @relation("MatchPair1", fields: [pair1Id], references: [id], onDelete: SetNull)
-  pair2Id     Int?        @map("pair2_id")
-  pair2       Pair?       @relation("MatchPair2", fields: [pair2Id], references: [id], onDelete: SetNull)
-  courtId     Int?        @map("court_id")
-  court       Court?      @relation(fields: [courtId], references: [id], onDelete: SetNull)
-  date        DateTime?   @db.Date
-  startMin    Int?        @map("start_min")
-  status      MatchStatus @default(PENDING)
-  winnerId    Int?        @map("winner_id")
-  winner      Pair?       @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
-  locked      Boolean     @default(false)
-  sets        MatchSet[]
-  updatedAt   DateTime    @updatedAt @map("updated_at")
+  id           Int         @id @default(autoincrement())
+  phase        MatchPhase
+  zoneId       Int?        @map("zone_id")
+  zone         Zone?       @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  bracketPos   Int?        @map("bracket_pos")
+  pair1Id      Int?        @map("pair1_id")
+  pair1        Pair?       @relation("MatchPair1", fields: [pair1Id], references: [id], onDelete: SetNull)
+  pair2Id      Int?        @map("pair2_id")
+  pair2        Pair?       @relation("MatchPair2", fields: [pair2Id], references: [id], onDelete: SetNull)
+  courtId      Int?        @map("court_id")
+  court        Court?      @relation(fields: [courtId], references: [id], onDelete: SetNull)
+  date         DateTime?   @db.Date
+  startMin     Int?        @map("start_min")
+  status       MatchStatus @default(PENDING)
+  winnerId     Int?        @map("winner_id")
+  winner       Pair?       @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  locked       Boolean     @default(false)
+  // lo que ve la parte pública: los movimientos quedan en borrador hasta "Publicar cambios"
+  pubCourtId   Int?        @map("pub_court_id")
+  pubDate      DateTime?   @map("pub_date") @db.Date
+  pubStartMin  Int?        @map("pub_start_min")
+  // último cambio publicado de cancha u horario (lo que se veía antes), para avisar en la parte pública
+  changedAt    DateTime?   @map("changed_at")
+  prevCourtId  Int?        @map("prev_court_id")
+  prevDate     DateTime?   @map("prev_date") @db.Date
+  prevStartMin Int?        @map("prev_start_min")
+  sets         MatchSet[]
+  updatedAt    DateTime    @updatedAt @map("updated_at")
 
   @@index([zoneId])
   @@index([date, startMin])

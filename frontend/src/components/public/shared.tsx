@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { dayShort, fmtMin } from "../../lib/time";
-import type { PublicMatch, PublicOverview, PublicPair } from "../../types";
+import type { MatchChange, PublicMatch, PublicOverview, PublicPair } from "../../types";
 
 /** Datos públicos: se refrescan solos cada minuto para seguir los resultados. */
 export function usePublic() {
@@ -45,6 +45,7 @@ export function MatchRow({ m, showDay = false, live = false }: { m: PublicMatch;
           {m.date && m.startMin != null ? `${showDay ? `${dayShort(m.date)} ` : ""}${fmtMin(m.startMin)} · ${m.court}` : "Horario a confirmar"}
         </span>
       </div>
+      {!done && <ChangeBadge change={m.change} />}
       {[m.pair1, m.pair2].map((p, i) => {
         const won = done && p && m.winnerId === p.id;
         return (
@@ -63,6 +64,24 @@ export function MatchRow({ m, showDay = false, live = false }: { m: PublicMatch;
         );
       })}
       {m.status === "WALKOVER" && <div className="mt-1 text-[11px] text-muted">Ganado por W.O.</div>}
+    </div>
+  );
+}
+
+/** Aviso de horario o cancha modificados, con lo que figuraba antes. */
+export function ChangeBadge({ change, compact = false }: { change: MatchChange | null | undefined; compact?: boolean }) {
+  if (!change) return null;
+  const what = change.time && change.court ? "Horario y cancha modificados" : change.time ? "Horario modificado" : "Cancha modificada";
+  const before = [
+    change.time && change.prevDate && change.prevStartMin != null ? `${dayShort(change.prevDate)} ${fmtMin(change.prevStartMin)}` : null,
+    change.court ? change.prevCourt : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className={`flex flex-wrap items-center gap-x-1.5 text-pending ${compact ? "mt-1 text-[10px]" : "mb-2 text-[11px]"}`} title={before ? `Antes: ${before}` : undefined}>
+      <span className="rounded-full border border-pending/40 bg-pending/10 px-1.5 py-px font-medium">{what}</span>
+      {before && <span className="text-muted line-through decoration-muted/60">{before}</span>}
     </div>
   );
 }

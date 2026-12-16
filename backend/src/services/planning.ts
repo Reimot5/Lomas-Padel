@@ -20,6 +20,7 @@ import {
 } from "../engine/zones.js";
 import { HttpError } from "../http.js";
 import { bracketZoneCount } from "./bracket.js";
+import { isDraftChanged } from "./publishing.js";
 
 // ---------------------------------------------------------------------------
 // Carga de datos
@@ -372,6 +373,8 @@ async function scheduleView(extra: { solve?: SolveResult; suggestions?: Suggesti
       published: tournament.schedulePublished,
       zoneDays: input.days,
     },
+    /** partidos movidos que la parte pública todavía no ve */
+    draftChanges: tournament.schedulePublished ? matches.filter(isDraftChanged).length : 0,
     courts: courts.map((c) => ({ id: c.id, name: c.name })),
     capacity: capacity(input),
     turns: buildTurns(input).map((t) => ({ courtId: t.courtId, date: t.date, start: t.start })),
@@ -385,6 +388,7 @@ async function scheduleView(extra: { solve?: SolveResult; suggestions?: Suggesti
       startMin: m.startMin,
       status: m.status,
       locked: m.locked,
+      draft: tournament.schedulePublished && isDraftChanged(m),
     })),
     issues,
     warnings,
@@ -397,7 +401,7 @@ async function scheduleView(extra: { solve?: SolveResult; suggestions?: Suggesti
 
 export const getSchedule = () => scheduleView();
 
-/** Corre el motor y guarda el resultado como borrador (sin publicar). */
+/** Corre el motor y guarda el resultado en la grilla: la parte pública no cambia hasta publicar. */
 export async function generateSchedule(options: { timeMs?: number } = {}) {
   const { input } = await loadZoneInput();
   if (input.matches.length === 0) throw new HttpError(400, "No hay partidos de zona: primero armá las zonas");
@@ -418,7 +422,6 @@ export async function generateSchedule(options: { timeMs?: number } = {}) {
             : { courtId: null, date: null, startMin: null, status: "PENDING" },
         });
       }),
-    prisma.tournament.updateMany({ data: { schedulePublished: false } }),
   ]);
 
   const suggestions = result.unassigned.length ? buildSuggestions(input, result) : [];
@@ -432,7 +435,6 @@ export async function clearSchedule() {
       where: { phase: "ZONE", locked: false, status: { in: ["PENDING", "SCHEDULED"] } },
       data: { courtId: null, date: null, startMin: null, status: "PENDING" },
     }),
-    prisma.tournament.updateMany({ data: { schedulePublished: false } }),
   ]);
   return scheduleView();
 }

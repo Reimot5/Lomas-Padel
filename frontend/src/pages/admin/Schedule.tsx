@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
+import DraftBar from "../../components/DraftBar";
 import EmptyState from "../../components/EmptyState";
 import PageHeader from "../../components/PageHeader";
 import { errorMessage } from "../../hooks";
@@ -51,6 +52,11 @@ export default function Schedule() {
   const clear = useMutation({ mutationFn: () => api<ScheduleView>("/schedule/clear", { method: "POST" }), onSuccess: (r) => onResult(r), onError });
   const publish = useMutation({
     mutationFn: (published: boolean) => api<ScheduleView>("/schedule/publish", { method: "POST", body: { published } }),
+    onSuccess: (r) => onResult(r, true),
+    onError,
+  });
+  const discard = useMutation({
+    mutationFn: () => api<ScheduleView>("/schedule/discard", { method: "POST" }),
     onSuccess: (r) => onResult(r, true),
     onError,
   });
@@ -232,11 +238,15 @@ export default function Schedule() {
         </div>
         <div className="card p-4">
           <div className="label">Estado</div>
-          <div className={`text-lg font-semibold ${data.tournament.published ? "text-win" : "text-pending"}`}>
-            {data.tournament.published ? "Publicado" : "Borrador"}
+          <div className={`text-lg font-semibold ${data.tournament.published && !data.draftChanges ? "text-win" : "text-pending"}`}>
+            {!data.tournament.published ? "Borrador" : data.draftChanges ? "Publicado, con cambios" : "Publicado"}
           </div>
           <div className="mt-1 text-xs text-muted">
-            {data.tournament.published ? "Se ve en la parte pública." : "No se ve en la parte pública hasta publicarlo."}
+            {!data.tournament.published
+              ? "No se ve en la parte pública hasta publicarlo."
+              : data.draftChanges
+                ? `${data.draftChanges} partido${data.draftChanges > 1 ? "s" : ""} movido${data.draftChanges > 1 ? "s" : ""} todavía sin publicar.`
+                : "Se ve en la parte pública."}
           </div>
         </div>
       </div>
@@ -364,6 +374,15 @@ export default function Schedule() {
             )}
           </div>
         </div>
+      )}
+
+      {!selectedMatch && dragging == null && (
+        <DraftBar
+          count={data.draftChanges}
+          busy={publish.isPending || discard.isPending}
+          onPublish={() => publish.mutate(true)}
+          onDiscard={() => discard.mutate()}
+        />
       )}
 
       {ghost && dragging != null && (
@@ -504,12 +523,15 @@ function MatchCell({ m, dnd }: { m: ScheduleMatch; dnd: Dnd }) {
             ? "border-loss/60 bg-loss/5"
             : done
               ? "border-line bg-surface"
-              : "border-line bg-surface-2 hover:border-accent/40"
+              : m.draft
+                ? "border-dashed border-pending/70 bg-pending/5 hover:border-pending"
+                : "border-line bg-surface-2 hover:border-accent/40"
       } ${dnd.dragging === m.id ? "opacity-40" : ""}`}
     >
       <div className="mb-0.5 flex items-center gap-1.5 text-[11px] text-muted">
         <span className="font-medium text-accent">Zona {m.zone}</span>
         {warnings && <span className="text-loss">⚠</span>}
+        {m.draft && <span className="text-pending" title="Movido: la parte pública lo ve en su lugar anterior hasta publicar">sin publicar</span>}
         {done && <span className="text-win">{m.status === "WALKOVER" ? "W.O." : "jugado"}</span>}
         {m.date && !done && (
           <button

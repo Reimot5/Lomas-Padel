@@ -3,6 +3,7 @@ import { prisma } from "../db.js";
 import { fmtDay, fmtMin, pairLabel } from "../engine/format.js";
 import { HttpError } from "../http.js";
 import { loadTournament } from "./planning.js";
+import { publishStage } from "./publishing.js";
 import { advanceOps, bracketFilled } from "./bracket.js";
 import { standingsByZone, validateSets, type SetScore } from "./results.js";
 
@@ -42,7 +43,6 @@ export async function moveMatch(id: number, target: MoveTarget | null) {
 
   if (!target) {
     await prisma.match.update({ where: { id }, data: { courtId: null, date: null, startMin: null, status: "PENDING", locked: false } });
-    await unpublishIfZone(match.phase);
     return;
   }
 
@@ -101,12 +101,7 @@ export async function moveMatch(id: number, target: MoveTarget | null) {
       data: { courtId: target.courtId, date, startMin: target.startMin, status: "SCHEDULED", locked: true },
     }),
   ]);
-  await unpublishIfZone(match.phase);
-}
-
-/** Un cambio en el fixture de zonas lo deja como borrador hasta que se vuelva a publicar. */
-async function unpublishIfZone(phase: string) {
-  await prisma.tournament.updateMany({ data: phase === "ZONE" ? { schedulePublished: false } : { bracketPublished: false } });
+  // la parte pública sigue mostrando lo publicado hasta "Publicar cambios"
 }
 
 export async function setLocked(id: number, locked: boolean) {
@@ -124,7 +119,8 @@ export async function setPublished(published: boolean) {
     if (total === 0) throw new HttpError(400, "No hay fixture para publicar");
     if (pending > 0) throw new HttpError(400, `Hay ${pending} partido(s) de zona sin cancha ni horario: programalos antes de publicar`);
   }
-  await prisma.tournament.updateMany({ data: { schedulePublished: published } });
+  if (published) await publishStage("ZONE");
+  else await prisma.tournament.updateMany({ data: { schedulePublished: false } });
 }
 
 // ---------------------------------------------------------------------------

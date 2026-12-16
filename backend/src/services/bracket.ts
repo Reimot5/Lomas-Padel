@@ -23,6 +23,7 @@ import { fmtDay, fmtMin, pairLabel } from "../engine/format.js";
 import { compareZoneNames } from "../engine/zones.js";
 import { HttpError } from "../http.js";
 import { daysBetween, loadTournament, slotsByDay, zoneDays } from "./planning.js";
+import { isDraftChanged, publishStage } from "./publishing.js";
 import { standingsByZone, type ZoneStandings } from "./results.js";
 
 const PHASES: BracketPhase[] = ["PRELIM", "ROUND_OF_16", "QUARTER", "SEMI", "FINAL"];
@@ -152,7 +153,6 @@ export async function scheduleBracketMatches() {
             : { courtId: null, date: null, startMin: null, status: isDone(m.status) ? m.status : "PENDING" },
         });
       }),
-    prisma.tournament.updateMany({ data: { bracketPublished: false } }),
   ]);
 }
 
@@ -300,7 +300,8 @@ export async function setBracketPublished(published: boolean) {
     const pending = matches.filter((m) => m.date == null).length;
     if (pending) throw new HttpError(400, `Hay ${pending} cruce(s) sin cancha ni horario`);
   }
-  await prisma.tournament.updateMany({ data: { bracketPublished: published } });
+  if (published) await publishStage("BRACKET");
+  else await prisma.tournament.updateMany({ data: { bracketPublished: false } });
 }
 
 // ---------------------------------------------------------------------------
@@ -415,6 +416,7 @@ export async function bracketView() {
         status: m.status,
         winnerId: m.winnerId,
         locked: m.locked,
+        draft: t.bracketPublished && isDraftChanged(m),
         sets: m.sets.map((s) => ({ games1: s.games1, games2: s.games2 })),
       };
     }),
@@ -427,6 +429,7 @@ export async function bracketView() {
     allDays,
     slotMinutes: t.slotMinutes,
     published: t.bracketPublished,
+    draftChanges: t.bracketPublished ? matches.filter(isDraftChanged).length : 0,
     stale,
     filled,
     zonesState: { played: state.played, total: state.total, complete: state.complete, tiedZones: state.tiedZones },

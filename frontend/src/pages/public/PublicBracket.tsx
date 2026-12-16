@@ -1,6 +1,6 @@
 import BracketTree from "../../components/BracketTree";
 import EmptyState from "../../components/EmptyState";
-import { isDone, Loading, usePublic } from "../../components/public/shared";
+import { ChangeBadge, isDone, Loading, usePublic } from "../../components/public/shared";
 import { fmtMin } from "../../lib/time";
 import type { BracketMatch } from "../../types";
 
@@ -56,6 +56,7 @@ function Card({ m }: { m: BracketMatch }) {
         );
       })}
       {m.court && !done && <div className="mt-0.5 text-[11px] text-muted">{m.court}</div>}
+      {!done && <ChangeBadge change={m.change} compact />}
     </div>
   );
 }
