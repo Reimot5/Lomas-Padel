@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api";
 import EmptyState from "../../components/EmptyState";
@@ -27,6 +27,8 @@ export default function Zones() {
   const [mode, setMode] = useState<(typeof modes)[number]["value"]>("compatibility");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // borrador de cambios a mano: zona -> parejas. null = sin cambios pendientes
+  const [draft, setDraft] = useState<Map<number, number[]> | null>(null);
 
   const mutation = useMutation({
     mutationFn: ({ method, path, body }: { method: string; path: string; body?: unknown }) => api<ZonesOverview>(path, { method, body }),
@@ -36,17 +38,70 @@ export default function Zones() {
       qc.invalidateQueries({ queryKey: ["pairs"] });
       setError(null);
       setNotice(r.notice ?? null);
+      setDraft(null);
     },
     onError: (err) => setError(errorMessage(err)),
   });
   const run = (method: string, path: string, body?: unknown) => mutation.mutate({ method, path, body });
 
+  const compat = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const [a, b, n] of data?.compat ?? []) m.set(a < b ? `${a}|${b}` : `${b}|${a}`, n);
+    return m;
+  }, [data]);
+
   if (isLoading || !data) return <div className="text-sm text-muted">Cargando…</div>;
 
   const hasZones = data.zones.length > 0;
-  const totalPairs = data.zones.reduce((n, z) => n + z.pairs.length, 0) + data.unassigned.length;
-  const labelOf = (id: number) =>
-    data.zones.flatMap((z) => z.pairs).find((p) => p.id === id)?.label ?? data.unassigned.find((p) => p.id === id)?.label ?? `#${id}`;
+  const allPairs = new Map<number, PairRef>([...data.zones.flatMap((z) => z.pairs), ...data.unassigned].map((p) => [p.id, p]));
+  const totalPairs = allPairs.size;
+  const labelOf = (id: number) => allPairs.get(id)?.label ?? `#${id}`;
+  const common = (a: number, b: number) => compat.get(a < b ? `${a}|${b}` : `${b}|${a}`) ?? 0;
+
+  // zona original de cada pareja, para marcar las que se movieron en el borrador
+  const originalZone = new Map<number, number>();
+  for (const z of data.zones) for (const p of z.pairs) originalZone.set(p.id, z.id);
+
+  // zonas tal como se ven: las guardadas o, si hay borrador, las del borrador (con cruces recalculados)
+  const view = data.zones.map((z) => {
+    const ids = draft?.get(z.id) ?? z.pairs.map((p) => p.id);
+    const links: { a: number; b: number; common: number }[] = [];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) links.push({ a: ids[i], b: ids[j], common: common(ids[i], ids[j]) });
+    return {
+      id: z.id,
+      name: z.name,
+      pairs: ids.map((id) => allPairs.get(id)!).filter(Boolean),
+      links,
+      minCommon: links.length ? Math.min(...links.map((l) => l.common)) : null,
+    };
+  });
+  const assigned = new Set(view.flatMap((z) => z.pairs.map((p) => p.id)));
+  const unassigned = [...allPairs.values()].filter((p) => !assigned.has(p.id));
+
+  const dirty = draft != null;
+  const movedCount = [...allPairs.keys()].filter((id) => (originalZone.get(id) ?? null) !== (view.find((z) => z.pairs.some((p) => p.id === id))?.id ?? null)).length;
+  const smallZones = view.filter((z) => z.pairs.length > 0 && z.pairs.length < 3);
+  const seedClash = view.filter((z) => z.pairs.filter((p) => p.seed != null).length > 1);
+
+  /** Mueve una pareja dentro del borrador (no guarda nada todavía). */
+  function moveInDraft(pairId: number, zoneId: number | null) {
+    const next = new Map(view.map((z) => [z.id, z.pairs.map((p) => p.id).filter((id) => id !== pairId)]));
+    if (zoneId != null) next.get(zoneId)!.push(pairId);
+    // si volvió todo a como estaba, no queda borrador
+    const same = data!.zones.every((z) => {
+      const a = z.pairs.map((p) => p.id).sort();
+      const b = [...next.get(z.id)!].sort();
+      return a.length === b.length && a.every((x, i) => x === b[i]);
+    });
+    setDraft(same ? null : next);
+    setNotice(null);
+    setError(null);
+  }
+
+  function confirmDraft() {
+    if (!draft) return;
+    run("PUT", "/zones/layout", { zones: view.map((z) => ({ id: z.id, pairIds: z.pairs.map((p) => p.id) })) });
+  }
 
   function generate() {
     if (hasZones && !confirm("Rearmar las zonas reemplaza el reparto actual y borra la programación de los partidos que cambien. ¿Seguir?")) return;
@@ -63,7 +118,7 @@ export default function Zones() {
     <>
       <PageHeader
         title="Zonas"
-        subtitle="Reparto de parejas en zonas de todos contra todos. Si una zona queda con menos de 3 parejas, se disuelve y sus parejas pasan a las zonas más compatibles."
+        subtitle="Reparto de parejas en zonas de todos contra todos. Podés mover parejas entre zonas con el selector de cada una: los cambios se guardan recién cuando los confirmás."
       />
 
       {!data.editable && (
@@ -88,7 +143,7 @@ export default function Zones() {
                 ))}
               </select>
             </div>
-            <button className="btn btn-primary" disabled={mutation.isPending || totalPairs < 3} onClick={generate}>
+            <button className="btn btn-primary" disabled={mutation.isPending || totalPairs < 3 || dirty} onClick={generate}>
               {mutation.isPending ? "Armando…" : hasZones ? "Rearmar zonas" : "Armar zonas"}
             </button>
           </div>
@@ -122,8 +177,8 @@ export default function Zones() {
             </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {data.zones.map((z) => (
-              <div key={z.id} className="card flex flex-col p-4">
+            {view.map((z) => (
+              <div key={z.id} className={`card flex flex-col p-4 ${dirty && z.pairs.some((p) => originalZone.get(p.id) !== z.id) ? "border-accent/50" : ""}`}>
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="font-semibold">Zona {z.name}</h2>
                   <div className="flex items-center gap-2">
@@ -132,7 +187,7 @@ export default function Zones() {
                         mín. {z.minCommon}
                       </span>
                     )}
-                    {data.editable && (
+                    {data.editable && !dirty && (
                       <button
                         className="text-xs text-muted hover:text-loss"
                         onClick={() =>
@@ -148,7 +203,15 @@ export default function Zones() {
                 </div>
                 <ul className="space-y-1.5">
                   {z.pairs.map((p) => (
-                    <PairRow key={p.id} pair={p} zones={data.zones} currentZoneId={z.id} editable={data.editable} onMove={(zoneId) => run("POST", "/zones/move", { pairId: p.id, zoneId })} />
+                    <PairRow
+                      key={p.id}
+                      pair={p}
+                      zones={view}
+                      currentZoneId={z.id}
+                      movedFrom={movedFrom(p.id, z.id)}
+                      editable={data.editable && !mutation.isPending}
+                      onMove={(zoneId) => moveInDraft(p.id, zoneId)}
+                    />
                   ))}
                   {z.pairs.length === 0 && <li className="text-sm text-muted">Sin parejas</li>}
                 </ul>
@@ -170,19 +233,27 @@ export default function Zones() {
               </div>
             ))}
 
-            {data.unassigned.length > 0 && (
+            {unassigned.length > 0 && (
               <div className="card border-dashed p-4">
-                <h2 className="mb-3 font-semibold text-pending">Sin zona ({data.unassigned.length})</h2>
+                <h2 className="mb-3 font-semibold text-pending">Sin zona ({unassigned.length})</h2>
                 <ul className="space-y-1.5">
-                  {data.unassigned.map((p) => (
-                    <PairRow key={p.id} pair={p} zones={data.zones} currentZoneId={null} editable={data.editable} onMove={(zoneId) => run("POST", "/zones/move", { pairId: p.id, zoneId })} />
+                  {unassigned.map((p) => (
+                    <PairRow
+                      key={p.id}
+                      pair={p}
+                      zones={view}
+                      currentZoneId={null}
+                      movedFrom={movedFrom(p.id, null)}
+                      editable={data.editable && !mutation.isPending}
+                      onMove={(zoneId) => moveInDraft(p.id, zoneId)}
+                    />
                   ))}
                 </ul>
               </div>
             )}
           </div>
 
-          {data.editable && hasZones && (
+          {data.editable && hasZones && !dirty && (
             <div className="mt-6 flex flex-wrap gap-2">
               <button className="btn btn-ghost" disabled={mutation.isPending} onClick={() => run("POST", "/zones")}>
                 Agregar zona
@@ -201,20 +272,64 @@ export default function Zones() {
           )}
         </>
       )}
+
+      {dirty && (
+        <>
+          <div className="h-28" />
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-accent/40 bg-surface/95 px-4 py-3 backdrop-blur lg:left-60">
+            <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="font-medium">
+                  {movedCount} pareja{movedCount === 1 ? "" : "s"} movida{movedCount === 1 ? "" : "s"} · cambios sin guardar
+                </div>
+                {smallZones.length > 0 && (
+                  <div className="text-xs text-loss">
+                    {smallZones.map((z) => `Zona ${z.name}`).join(", ")}: necesita{smallZones.length > 1 ? "n" : ""} al menos 3 parejas.
+                  </div>
+                )}
+                {seedClash.length > 0 && (
+                  <div className="text-xs text-pending">
+                    {seedClash.map((z) => `Zona ${z.name}`).join(", ")}: más de una cabeza de serie.
+                  </div>
+                )}
+                {smallZones.length === 0 && seedClash.length === 0 && (
+                  <div className="text-xs text-muted">Los partidos de los cruces que no cambian conservan su horario.</div>
+                )}
+              </div>
+              <button className="btn btn-ghost" disabled={mutation.isPending} onClick={() => setDraft(null)}>
+                Descartar
+              </button>
+              <button className="btn btn-primary" disabled={mutation.isPending || smallZones.length > 0} onClick={confirmDraft}>
+                {mutation.isPending ? "Guardando…" : "Confirmar cambios"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
+
+  /** Zona de la que vino una pareja movida en el borrador (o null si no se movió). */
+  function movedFrom(pairId: number, nowZoneId: number | null): string | null {
+    if (!dirty) return null;
+    const from = originalZone.get(pairId) ?? null;
+    if (from === nowZoneId) return null;
+    return from == null ? "sin zona" : `Zona ${data!.zones.find((z) => z.id === from)?.name}`;
+  }
 }
 
 function PairRow({
   pair,
   zones,
   currentZoneId,
+  movedFrom,
   editable,
   onMove,
 }: {
   pair: PairRef;
-  zones: ZonesOverview["zones"];
+  zones: { id: number; name: string }[];
   currentZoneId: number | null;
+  movedFrom: string | null;
   editable: boolean;
   onMove: (zoneId: number | null) => void;
 }) {
@@ -223,9 +338,11 @@ function PairRow({
       <span className="min-w-0 truncate">
         {pair.label}
         {pair.seed != null && <span className="tabular ml-1.5 text-xs text-accent">({pair.seed})</span>}
+        {movedFrom && <span className="ml-1.5 text-[11px] text-accent">← {movedFrom}</span>}
       </span>
       {editable && (
         <select
+          disabled={!editable}
           className="shrink-0 rounded-md border border-line bg-bg px-1.5 py-0.5 text-xs text-muted outline-none focus:border-accent/70"
           value={currentZoneId ?? ""}
           onChange={(e) => onMove(e.target.value ? Number(e.target.value) : null)}

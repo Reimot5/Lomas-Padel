@@ -12,6 +12,7 @@ import {
   generateZones,
   getSchedule,
   movePair,
+  saveLayout,
   suggestionsForCurrent,
   zonesOverview,
 } from "../services/planning.js";
@@ -33,6 +34,12 @@ zonesRouter.post("/move", async (req, res) => {
   const { pairId, zoneId } = parse(z.object({ pairId: z.number().int().positive(), zoneId: z.number().int().positive().nullable() }), req.body);
   const notice = await movePair(pairId, zoneId);
   res.json({ ...(await zonesOverview()), notice });
+});
+
+zonesRouter.put("/layout", async (req, res) => {
+  const body = z.object({ zones: z.array(z.object({ id: z.number().int().positive(), pairIds: z.array(z.number().int().positive()) })) });
+  await saveLayout(parse(body, req.body).zones);
+  res.json(await zonesOverview());
 });
 
 zonesRouter.post("/", async (_req, res) => {

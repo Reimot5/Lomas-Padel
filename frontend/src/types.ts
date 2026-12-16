@@ -52,6 +52,8 @@ export interface ZonesOverview {
     minCommon: number | null;
   }[];
   unassigned: PairRef[];
+  /** [pareja a, pareja b, turnos en común] */
+  compat: [number, number, number][];
   /** aviso de un reacomodo automático (zona disuelta) */
   notice?: string | null;
 }

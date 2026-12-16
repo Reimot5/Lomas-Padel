@@ -257,7 +257,36 @@ export async function zonesOverview() {
       };
     }),
     unassigned: pairs.filter((p) => !p.zone).map((p) => pairDto(p.id)),
+    // turnos en común de cada par de parejas, para recalcular mientras se editan las zonas a mano
+    compat: [...compat.entries()].map(([k, n]) => [...k.split("|").map(Number), n] as [number, number, number]),
   };
+}
+
+/**
+ * Guarda de una vez los cambios hechos a mano en las zonas (borrador del admin). Las parejas que no
+ * figuran en ninguna zona quedan sin zona. Una zona no puede quedar con 1 o 2 parejas.
+ */
+export async function saveLayout(draft: { id: number; pairIds: number[] }[]) {
+  await assertZonesEditable();
+  const zones = await prisma.zone.findMany({ select: { id: true, name: true } });
+  const pairIds = new Set((await prisma.pair.findMany({ select: { id: true } })).map((p) => p.id));
+  if (draft.length !== zones.length || zones.some((z) => !draft.some((d) => d.id === z.id))) {
+    throw new HttpError(409, "Las zonas cambiaron mientras editabas: recargá la página");
+  }
+  const seen = new Set<number>();
+  for (const d of draft) {
+    for (const id of d.pairIds) {
+      if (!pairIds.has(id)) throw new HttpError(409, "Una de las parejas ya no existe: recargá la página");
+      if (seen.has(id)) throw new HttpError(400, "Una pareja figura en dos zonas");
+      seen.add(id);
+    }
+  }
+  const layout = draft.map((d) => ({ name: zones.find((z) => z.id === d.id)!.name, pairIds: d.pairIds }));
+  const small = layout.filter((z) => z.pairIds.length > 0 && z.pairIds.length < MIN_ZONE_SIZE);
+  if (small.length) {
+    throw new HttpError(400, `${small.map((z) => `La Zona ${z.name}`).join(" y ")} queda${small.length > 1 ? "n" : ""} con menos de 3 parejas`);
+  }
+  await applyLayout(layout);
 }
 
 /** Mueve una pareja de zona (o la saca, con zoneId null). La zona que pierde la pareja no puede quedar de 1 o 2. */
