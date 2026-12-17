@@ -8,6 +8,7 @@ import Bracket from "./pages/admin/Bracket";
 import Pairs from "./pages/admin/Pairs";
 import Results from "./pages/admin/Results";
 import Schedule from "./pages/admin/Schedule";
+import Stats from "./pages/admin/Stats";
 import Tournament from "./pages/admin/Tournament";
 import Users from "./pages/admin/Users";
 import Zones from "./pages/admin/Zones";
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="programacion" element={<Schedule />} />
         <Route path="resultados" element={<Results />} />
         <Route path="llave" element={<Bracket />} />
+        <Route path="visitas" element={<Stats />} />
         <Route path="usuarios" element={<Users />} />
       </Route>
 

@@ -14,9 +14,12 @@ import { scheduleRouter, zonesRouter } from "./routes/planning.js";
 import { publicRouter } from "./routes/public.js";
 import { tournamentRouter } from "./routes/tournament.js";
 import { usersRouter } from "./routes/users.js";
+import { statsView } from "./services/stats.js";
 
 const app = express();
 app.disable("x-powered-by");
+// solo se llega a través de Caddy: la IP real viene en X-Forwarded-For
+app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
 
 // ---- API ----
@@ -36,6 +39,10 @@ api.use("/matches", requireAdmin, matchesRouter);
 api.use("/results", requireAdmin, resultsRouter);
 api.use("/bracket", requireAdmin, bracketRouter);
 api.use("/users", requireAdmin, usersRouter);
+api.get("/stats", requireAdmin, async (req, res) => {
+  const day = typeof req.query.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : undefined;
+  res.json(await statsView(day));
+});
 api.use((_req) => {
   throw new HttpError(404, "Endpoint inexistente");
 });

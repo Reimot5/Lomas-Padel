@@ -12,6 +12,7 @@ const sections = [
   { to: "/admin/programacion", label: "Programación" },
   { to: "/admin/resultados", label: "Resultados" },
   { to: "/admin/llave", label: "Llave" },
+  { to: "/admin/visitas", label: "Visitas" },
   { to: "/admin/usuarios", label: "Usuarios" },
 ];
 

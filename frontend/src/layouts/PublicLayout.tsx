@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api";
 import Logo from "../components/Logo";
+import { trackPageView } from "../lib/track";
 
 export interface PublicTournament {
   name: string;
@@ -24,6 +26,9 @@ export default function PublicLayout() {
     queryKey: ["public", "tournament"],
     queryFn: () => api<PublicTournament>("/public/tournament"),
   });
+
+  const location = useLocation();
+  useEffect(() => trackPageView(location.pathname, location.search), [location.pathname, location.search]);
 
   return (
     <div className="min-h-dvh">

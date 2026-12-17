@@ -5,7 +5,9 @@ import { matchName, type BracketPhase } from "../engine/bracket.js";
 import { fmtDay, pairLabel } from "../engine/format.js";
 import { compareZoneNames } from "../engine/zones.js";
 import { bracketView } from "../services/bracket.js";
+import { z } from "zod";
 import { standingsByZone } from "../services/results.js";
+import { PUBLIC_PATHS, recordHit } from "../services/stats.js";
 
 /**
  * Endpoints de solo lectura para la parte pública (sin login).
@@ -133,4 +135,16 @@ publicRouter.get("/overview", async (_req, res) => {
     matches: list,
     bracket,
   });
+});
+
+/** Cuenta una página vista (lo llama la parte pública al navegar). Nunca falla para el que mira. */
+const hitSchema = z.object({
+  path: z.enum(PUBLIC_PATHS),
+  visitor: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
+  pairId: z.number().int().positive().nullish(),
+});
+publicRouter.post("/hit", async (req, res) => {
+  const r = hitSchema.safeParse(req.body);
+  if (r.success) await recordHit(r.data, req.ip ?? "", req.get("user-agent") ?? "").catch(() => {});
+  res.status(204).end();
 });

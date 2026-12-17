@@ -174,3 +174,17 @@ model MatchSet {
   @@unique([matchId, setNumber])
   @@map("match_set")
 }
+
+// Visitas a la parte pública (contador propio, sin servicios externos).
+// visitor: id al azar que guarda el navegador; no identifica a nadie.
+model PageView {
+  id      Int      @id @default(autoincrement())
+  at      DateTime @default(now()) @db.Timestamptz(3)
+  path    String
+  visitor String
+  pairId  Int?     @map("pair_id")
+  mobile  Boolean  @default(false)
+
+  @@index([at])
+  @@map("page_view")
+}
