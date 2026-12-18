@@ -68,6 +68,8 @@ export interface ZoneStandings {
   matchesPlayed: number;
   matchesTotal: number;
   complete: boolean;
+  /** pareja que ya tiene asegurado el 1º / 2º puesto, pase lo que pase en los partidos que faltan */
+  clinched: { 1: number | null; 2: number | null };
 }
 
 type MatchForStandings = {
@@ -203,6 +205,7 @@ export async function standingsByZone(): Promise<ZoneStandings[]> {
         matchesPlayed: played,
         matchesTotal: z.matches.length,
         complete: z.matches.length > 0 && played === z.matches.length,
+        clinched: clinchedPlaces(z.pairs, z.matches),
       };
     });
 }
@@ -215,4 +218,63 @@ export async function setTiebreak(zoneId: number, pairIds: number[]) {
     throw new HttpError(400, "Las parejas del sorteo tienen que ser de esa zona y no repetirse");
   }
   await prisma.$transaction(pairIds.map((id, i) => prisma.pair.update({ where: { id }, data: { tiebreak: i + 1 } })));
+}
+
+// ---------------------------------------------------------------------------
+// Puestos asegurados
+// ---------------------------------------------------------------------------
+
+/** Resultados posibles de un partido, uno por cada combinación distinta de ganador, diferencia de sets y de games. */
+const OUTCOMES: SetScore[][] = (() => {
+  const sets: SetScore[] = [];
+  for (let a = 0; a <= 7; a++) for (let b = 0; b <= 7; b++) if (validSet(a, b)) sets.push({ games1: a, games2: b });
+  const seen = new Map<string, SetScore[]>();
+  const add = (seq: SetScore[]) => {
+    const w1 = seq.filter((x) => x.games1 > x.games2).length;
+    const key = `${w1 * 2 - seq.length}|${seq.reduce((t, x) => t + x.games1 - x.games2, 0)}`;
+    if (!seen.has(key)) seen.set(key, seq);
+  };
+  for (const x of sets) for (const y of sets) {
+    const xw = x.games1 > x.games2;
+    if (xw === y.games1 > y.games2) add([x, y]);
+    else for (const z of sets) add([x, y, z]);
+  }
+  return [...seen.values()];
+})();
+
+/**
+ * Prueba todos los resultados posibles de los partidos que faltan: un puesto queda asegurado
+ * si la misma pareja lo ocupa en todos, sin depender de un sorteo.
+ */
+export function clinchedPlaces(pairs: PairForStandings[], matches: MatchForStandings[]): { 1: number | null; 2: number | null } {
+  const none = { 1: null, 2: null };
+  const isDone = (m: MatchForStandings) => m.status === "PLAYED" || m.status === "WALKOVER";
+  const pending = matches.filter((m) => !isDone(m) && m.pair1Id && m.pair2Id);
+  if (matches.filter(isDone).length === 0 || OUTCOMES.length ** pending.length > 300_000) return none;
+  // con partidos por jugar, un empate que se define por sorteo no cuenta como asegurado
+  const base = pending.length ? pairs.map((p) => ({ ...p, tiebreak: null })) : pairs;
+  const done = matches.filter(isDone);
+
+  const result: { 1: number | null | undefined; 2: number | null | undefined } = { 1: undefined, 2: undefined };
+  const check = (rows: StandingRow[]) => {
+    for (const place of [1, 2] as const) {
+      if (result[place] === null) continue;
+      const r = rows[place - 1];
+      const id = r && !r.tied ? r.pair.id : null;
+      result[place] = result[place] === undefined || result[place] === id ? id : null;
+    }
+    return result[1] === null && result[2] === null;
+  };
+  const walk = (i: number, acc: MatchForStandings[]): boolean => {
+    if (i === pending.length) return check(computeStandings(base, [...done, ...acc]));
+    const m = pending[i];
+    for (const seq of OUTCOMES) {
+      const winnerId = seq.filter((x) => x.games1 > x.games2).length === 2 ? m.pair1Id : m.pair2Id;
+      const sets = seq.map((x, k) => ({ setNumber: k + 1, ...x }));
+      if (walk(i + 1, [...acc, { ...m, status: "PLAYED", winnerId, sets }])) return true;
+    }
+    return false;
+  };
+  walk(0, []);
+  return { 1: result[1] ?? null, 2: result[2] ?? null };
 }

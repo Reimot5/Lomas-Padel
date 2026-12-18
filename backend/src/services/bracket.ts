@@ -334,6 +334,15 @@ export async function bracketView() {
     if (side === 0) return head <= zoneNames.length ? `1º (#${head})` : "2º";
     return "2º";
   };
+  // antes de armar los cruces: parejas que ya tienen asegurado su lugar aunque falten partidos en su zona
+  const leafClinched = (i: number, side: 0 | 1) => {
+    if (!leaves || filled) return null;
+    const e = leaves[2 * i + side];
+    const z = e ? state.standings.find((x) => x.zone === e.zone) : undefined;
+    const id = z?.clinched[e!.place];
+    const row = id != null ? z!.rows.find((r) => r.pair.id === id) : undefined;
+    return row ? { id: row.pair.id, label: row.pair.label } : null;
+  };
   const byeWinner = new Map<string, string>(); // "pos" de 2ª ronda|lado → etiqueta del que pasa directo
   for (const i of byes) {
     const n = nextSlot(i + 1);
@@ -405,8 +414,8 @@ export async function bracketView() {
         pos,
         name: matchName(phase, pos),
         bye: false,
-        side1: { label: sideLabel(1), pair: ref(m.pair1) },
-        side2: { label: sideLabel(2), pair: ref(m.pair2) },
+        side1: { label: sideLabel(1), pair: ref(m.pair1), clinched: r === 0 ? leafClinched(k, 0) : null },
+        side2: { label: sideLabel(2), pair: ref(m.pair2), clinched: r === 0 ? leafClinched(k, 1) : null },
         courtId: m.courtId,
         court: m.court?.name ?? null,
         date,

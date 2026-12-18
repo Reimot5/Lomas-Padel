@@ -153,6 +153,8 @@ export interface ZoneResults {
 export interface BracketSide {
   label: string;
   pair: PairRef | null;
+  /** antes de armar los cruces: pareja que ya tiene asegurado este lugar */
+  clinched?: PairRef | null;
 }
 
 export interface BracketMatch {

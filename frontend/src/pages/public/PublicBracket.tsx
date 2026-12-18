@@ -1,5 +1,6 @@
 import BracketTree from "../../components/BracketTree";
 import EmptyState from "../../components/EmptyState";
+import SideName from "../../components/SideName";
 import { ChangeBadge, isDone, Loading, usePublic } from "../../components/public/shared";
 import { fmtMin } from "../../lib/time";
 import type { BracketMatch } from "../../types";
@@ -42,7 +43,7 @@ function Card({ m }: { m: BracketMatch }) {
         const won = done && side.pair && m.winnerId === side.pair.id;
         return (
           <div key={i} className={`flex items-center gap-2 py-0.5 ${won ? "font-medium text-accent" : done ? "text-muted" : ""}`}>
-            <span className={`min-w-0 flex-1 truncate ${side.pair ? "" : "text-xs italic text-muted"}`}>{side.pair?.label ?? side.label}</span>
+            <SideName side={side} />
             {done && (
               <span className="tabular flex gap-1.5 text-xs">
                 {m.sets?.map((s, k) => (
