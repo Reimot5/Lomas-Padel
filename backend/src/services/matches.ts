@@ -69,6 +69,9 @@ export async function moveMatch(id: number, target: MoveTarget | null) {
   const occupant = sameDay.find((m) => m.courtId === target.courtId && m.startMin === target.startMin);
   if (occupant) {
     if ((DONE as readonly string[]).includes(occupant.status)) throw new HttpError(409, "En ese turno hay un partido con resultado");
+    if ((occupant.phase === "ZONE") !== (match.phase === "ZONE")) {
+      throw new HttpError(409, `En ese turno hay un partido de ${occupant.phase === "ZONE" ? "zona" : "la llave"}: no se pueden intercambiar`);
+    }
     if (!match.courtId || !match.date || match.startMin == null) {
       throw new HttpError(409, `${court.name} ya tiene un partido a las ${fmtMin(target.startMin)}: ${label(occupant.pair1)} vs ${label(occupant.pair2)}`);
     }

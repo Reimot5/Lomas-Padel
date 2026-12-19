@@ -11,6 +11,7 @@ import PageHeader from "../../components/PageHeader";
 import { errorMessage } from "../../hooks";
 import { dayLong, fmtMin } from "../../lib/time";
 import type { BracketMatch, BracketView } from "../../types";
+import BracketGrid from "./BracketGrid";
 import { ResultEditor } from "./Results";
 
 const isDone = (m: BracketMatch) => m.status === "PLAYED" || m.status === "WALKOVER";
@@ -20,6 +21,12 @@ export default function Bracket() {
   const { data, isLoading } = useQuery({ queryKey: ["bracket"], queryFn: () => api<BracketView>("/bracket") });
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [tab, setTab] = useState<"tree" | "grid">(() => (localStorage.getItem("lp-bracket-tab") === "grid" ? "grid" : "tree"));
+  const [moving, setMoving] = useState(false);
+  const pickTab = (t: "tree" | "grid") => {
+    setTab(t);
+    localStorage.setItem("lp-bracket-tab", t);
+  };
 
   const action = useMutation({
     mutationFn: ({ path, method = "POST", body }: { path: string; method?: string; body?: unknown }) => api<BracketView>(`/bracket${path}`, { method, body }),
@@ -179,24 +186,60 @@ export default function Bracket() {
         </div>
       )}
 
-      <p className="mb-3 text-xs text-muted">Tocá un cruce para cambiar su cancha y horario o cargar el resultado.</p>
-
-      {/* cuadro */}
-      <div className="card overflow-x-auto p-4">
-        <BracketTree
-          rounds={data.rounds}
-          keyOf={(m) => m.pos}
-          render={(m) => <MatchCard m={m} warned={m.id != null && warned.has(m.id)} onOpen={() => m.id != null && setOpen(m.id)} />}
-        />
+      {/* vista: cuadro o grilla de canchas */}
+      <div className="mb-3 inline-flex rounded-lg border border-line p-0.5 text-sm" role="tablist">
+        {(
+          [
+            ["tree", "Cuadro"],
+            ["grid", "Grilla de canchas"],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            className={`rounded-md px-3 py-1.5 transition-colors ${tab === k ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"}`}
+            onClick={() => pickTab(k)}
+          >
+            {l}
+          </button>
+        ))}
       </div>
 
+      {tab === "tree" ? (
+        <>
+          <p className="mb-3 text-xs text-muted">Tocá un cruce para cambiar su cancha y horario o cargar el resultado.</p>
+          <div className="card overflow-x-auto p-4">
+            <BracketTree
+              rounds={data.rounds}
+              keyOf={(m) => m.pos}
+              render={(m) => <MatchCard m={m} warned={m.id != null && warned.has(m.id)} onOpen={() => m.id != null && setOpen(m.id)} />}
+            />
+          </div>
+        </>
+      ) : (
+        <BracketGrid
+          data={data}
+          onView={(r) => {
+            qc.setQueryData(["bracket"], r);
+            qc.invalidateQueries({ queryKey: ["schedule"] });
+            setError(null);
+          }}
+          onError={setError}
+          onOpen={setOpen}
+          onMoving={setMoving}
+        />
+      )}
+
       {selected && <MatchModal key={selected.id} m={selected} data={data} onClose={() => setOpen(null)} />}
-      <DraftBar
-        count={data.draftChanges}
-        busy={action.isPending}
-        onPublish={() => run("/publish", "POST", { published: true })}
-        onDiscard={() => run("/discard")}
-      />
+      {!(tab === "grid" && moving) && (
+        <DraftBar
+          count={data.draftChanges}
+          busy={action.isPending}
+          onPublish={() => run("/publish", "POST", { published: true })}
+          onDiscard={() => run("/discard")}
+        />
+      )}
     </>
   );
 }

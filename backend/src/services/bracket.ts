@@ -18,7 +18,7 @@ import {
   type BracketPhase,
   type Entrant,
 } from "../engine/bracket.js";
-import { covered } from "../engine/calendar.js";
+import { buildTurns, covered } from "../engine/calendar.js";
 import { fmtDay, fmtMin, pairLabel } from "../engine/format.js";
 import { compareZoneNames } from "../engine/zones.js";
 import { HttpError } from "../http.js";
@@ -431,11 +431,36 @@ export async function bracketView() {
     }),
   }));
 
+  // grilla de canchas: días de la llave más los días donde haya algún cruce ubicado
+  const gridDays = [...new Set([...days, ...matches.filter((m) => m.date).map((m) => fromDbDate(m.date!))])].sort();
+  const turns = buildTurns({
+    days: gridDays,
+    courts: courts.map((c) => ({ id: c.id, name: c.name, slots: courtSlots.get(c.id) ?? new Map() })),
+    slotMinutes: t.slotMinutes,
+  }).map((x) => ({ courtId: x.courtId, date: x.date, start: x.start }));
+  // partidos de zona en esos días: ocupan cancha, no se mueven desde la llave
+  const zoneBusy = gridDays.length
+    ? await prisma.match.findMany({
+        where: { phase: "ZONE", courtId: { not: null }, startMin: { not: null }, date: { in: gridDays.map(toDbDate) } },
+        include: { zone: true },
+      })
+    : [];
+
   return {
     zones: zoneNames.length,
     size,
     days,
     allDays,
+    gridDays,
+    turns,
+    zoneMatches: zoneBusy.map((m) => ({
+      id: m.id,
+      zone: m.zone?.name ?? null,
+      courtId: m.courtId!,
+      date: fromDbDate(m.date!),
+      startMin: m.startMin!,
+      status: m.status,
+    })),
     slotMinutes: t.slotMinutes,
     published: t.bracketPublished,
     draftChanges: t.bracketPublished ? matches.filter(isDraftChanged).length : 0,

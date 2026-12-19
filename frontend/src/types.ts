@@ -183,6 +183,11 @@ export interface BracketView {
   size: number;
   days: string[];
   allDays: string[];
+  /** días que muestra la grilla de canchas */
+  gridDays: string[];
+  turns: { courtId: number; date: string; start: number }[];
+  /** partidos de zona en esos días: ocupan cancha */
+  zoneMatches: { id: number; zone: string | null; courtId: number; date: string; startMin: number; status: ScheduleMatch["status"] }[];
   slotMinutes: number;
   published: boolean;
   draftChanges: number;

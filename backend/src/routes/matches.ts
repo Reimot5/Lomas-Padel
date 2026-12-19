@@ -92,6 +92,17 @@ bracketRouter.post("/publish", async (req, res) => {
   await setBracketPublished(published);
   res.json(await bracketView());
 });
+// mover y bloquear desde la grilla de la llave (devuelven la vista de la llave)
+bracketRouter.put("/matches/:id/move", async (req, res) => {
+  const { target } = parse(moveSchema, req.body);
+  await moveMatch(parseId(req.params.id), target);
+  res.json(await bracketView());
+});
+bracketRouter.put("/matches/:id/lock", async (req, res) => {
+  const { locked } = parse(z.object({ locked: z.boolean() }), req.body);
+  await setLocked(parseId(req.params.id), locked);
+  res.json(await bracketView());
+});
 bracketRouter.post("/discard", async (_req, res) => {
   await discardStage("BRACKET");
   res.json(await bracketView());
